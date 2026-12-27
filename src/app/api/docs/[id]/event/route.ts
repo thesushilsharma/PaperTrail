@@ -1,8 +1,6 @@
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
-import { docs } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { getDocAccess } from "@/lib/doc-rbac";
 import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
@@ -43,19 +41,15 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid event payload" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select({ id: docs.id, title: docs.title, sha256: docs.sha256 })
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  const { doc } = access;
 
   if (body.event === "doc_session_closed") {
     await safeLogWorkspaceAudit({
-      ownerId: session.user.id,
+      ownerId: doc.owner_id,
       category: "doc",
       resourceType: "doc",
       resourceId: doc.id,
@@ -63,18 +57,19 @@ export async function POST(request: Request, { params }: Context) {
       action: "doc_session_closed",
       outcome: body.outcome,
       actorId: session.user.id,
-      actorName: session.user.name || session.user.email || "Owner",
+      actorName: session.user.name || session.user.email || "User",
       actorEmail: session.user.email || "",
       sha256After: doc.sha256,
       request,
       metadata: {
         durationSec: body.durationSec,
         saveCount: body.saveCount,
+        role: access.role,
       },
     });
   } else {
     await safeLogWorkspaceAudit({
-      ownerId: session.user.id,
+      ownerId: doc.owner_id,
       category: "doc",
       resourceType: "doc",
       resourceId: doc.id,
@@ -82,10 +77,11 @@ export async function POST(request: Request, { params }: Context) {
       action: body.event,
       outcome: "view_only",
       actorId: session.user.id,
-      actorName: session.user.name || session.user.email || "Owner",
+      actorName: session.user.name || session.user.email || "User",
       actorEmail: session.user.email || "",
       sha256After: doc.sha256,
       request,
+      metadata: { role: access.role },
     });
   }
 

@@ -34,10 +34,16 @@ import {
 } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import type { DocRow } from "@/db/schema";
+import type { DocRole, DocRow } from "@/db/schema";
 import { formatBytes } from "@/lib/crypto";
 
-export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
+export type DocListItem = DocRow & { access_role?: DocRole };
+
+export function DocsListClient({
+  initialDocs,
+}: {
+  initialDocs: DocListItem[];
+}) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [rows, setRows] = useState(initialDocs);
@@ -302,6 +308,11 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
                       {doc.title}
                     </Link>
                     <Badge variant="outline">.docx</Badge>
+                    {doc.access_role && doc.access_role !== "owner" && (
+                      <Badge variant="secondary" className="uppercase">
+                        {doc.access_role}
+                      </Badge>
+                    )}
                     {doc.last_envelope_id && (
                       <Link
                         href={`/envelopes/${doc.last_envelope_id}`}
@@ -334,15 +345,17 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
                     Open Editor
                     <ArrowRightIcon data-icon="inline-end" />
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Delete ${doc.title}`}
-                    onClick={() => setPendingDelete(doc)}
-                  >
-                    <Trash2Icon />
-                  </Button>
+                  {(!doc.access_role || doc.access_role === "owner") && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Delete ${doc.title}`}
+                      onClick={() => setPendingDelete(doc)}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}

@@ -1,12 +1,13 @@
-import { and, desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { DocEditorClient } from "@/components/doc-editor-client";
 import { Spinner } from "@/components/ui/spinner";
 import { db } from "@/db";
-import { docs, docVersions } from "@/db/schema";
+import { docCollaborators, docVersions } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { getDocAccess } from "@/lib/doc-rbac";
 
 const uuidSchema = z.string().uuid();
 
@@ -24,26 +25,30 @@ async function DocEditorLoader({
     notFound();
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     notFound();
   }
 
-  const versions = await db
-    .select()
-    .from(docVersions)
-    .where(eq(docVersions.doc_id, doc.id))
-    .orderBy(desc(docVersions.version_number));
+  const [versions, collaborators] = await Promise.all([
+    db
+      .select()
+      .from(docVersions)
+      .where(eq(docVersions.doc_id, access.doc.id))
+      .orderBy(desc(docVersions.version_number)),
+    db
+      .select()
+      .from(docCollaborators)
+      .where(eq(docCollaborators.doc_id, access.doc.id))
+      .orderBy(asc(docCollaborators.created_at)),
+  ]);
 
   return (
     <DocEditorClient
-      initialDoc={doc}
+      initialDoc={access.doc}
       initialVersions={versions}
+      initialCollaborators={collaborators}
+      userRole={access.role}
       authorName={session.user.name || session.user.email || "Author"}
     />
   );

@@ -1,8 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { docs, docVersions, PAGE_SIZES } from "@/db/schema";
+import {
+  type DocRole,
+  docCollaborators,
+  docs,
+  docVersions,
+  PAGE_SIZES,
+} from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { generateStarterDocx } from "@/lib/docx-templates";
 import { sha256Hex } from "@/lib/server-crypto";
@@ -23,15 +29,45 @@ export async function GET() {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const normalizedEmail = (session.user.email ?? "").trim().toLowerCase();
+  const sharedEntries = await db
+    .select({ doc_id: docCollaborators.doc_id, role: docCollaborators.role })
+    .from(docCollaborators)
+    .where(
+      normalizedEmail
+        ? or(
+            eq(docCollaborators.user_id, session.user.id),
+            sql`LOWER(${docCollaborators.email}) = ${normalizedEmail}`,
+          )
+        : eq(docCollaborators.user_id, session.user.id),
+    );
+  const sharedRoleMap = new Map<string, DocRole>();
+  for (const entry of sharedEntries) {
+    sharedRoleMap.set(entry.doc_id, entry.role);
+  }
+
+  const sharedIds = [...sharedRoleMap.keys()];
   const rows = await db
     .select()
     .from(docs)
-    .where(eq(docs.owner_id, session.user.id))
+    .where(
+      sharedIds.length > 0
+        ? or(eq(docs.owner_id, session.user.id), inArray(docs.id, sharedIds))
+        : eq(docs.owner_id, session.user.id),
+    )
     .orderBy(desc(docs.updated_at))
     .limit(100);
 
   return Response.json(
-    { docs: rows },
+    {
+      docs: rows.map((row) => ({
+        ...row,
+        access_role:
+          row.owner_id === session.user.id
+            ? ("owner" as DocRole)
+            : (sharedRoleMap.get(row.id) ?? ("viewer" as DocRole)),
+      })),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

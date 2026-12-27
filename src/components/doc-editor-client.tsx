@@ -5,9 +5,12 @@ import {
   ArrowLeftIcon,
   DownloadIcon,
   HistoryIcon,
+  PlusIcon,
   SaveIcon,
   SendIcon,
   SignatureIcon,
+  Trash2Icon,
+  UsersIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +19,15 @@ import { exportPdf } from "open-docx-editor/pdf";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Item,
@@ -26,6 +38,14 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
@@ -37,11 +57,19 @@ import {
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
-import type { DocRow, DocVersionRow } from "@/db/schema";
+import type {
+  DocCollaboratorRow,
+  DocRole,
+  DocRow,
+  DocVersionRow,
+} from "@/db/schema";
+import { canDoc, DOC_ROLE_INFO } from "@/lib/doc-roles";
 
 interface DocEditorClientProps {
   initialDoc: DocRow;
   initialVersions: DocVersionRow[];
+  initialCollaborators: DocCollaboratorRow[];
+  userRole: DocRole;
   authorName: string;
 }
 
@@ -53,8 +81,15 @@ function toDocxFileName(title: string): string {
 export function DocEditorClient({
   initialDoc,
   initialVersions,
+  initialCollaborators,
+  userRole,
   authorName,
 }: DocEditorClientProps) {
+  const canEdit = canDoc(userRole, "edit");
+  const canSaveVersion = canDoc(userRole, "saveVersion");
+  const canRestoreVersion = canDoc(userRole, "restoreVersion");
+  const canConvert = canDoc(userRole, "convert");
+  const canManageAccess = canDoc(userRole, "manageAccess");
   const router = useRouter();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<DocxEditorApi | null>(null);
@@ -69,6 +104,16 @@ export function DocEditorClient({
   const [versions, setVersions] = useState<DocVersionRow[]>(initialVersions);
   const [snapshotLabel, setSnapshotLabel] = useState("");
   const [isSnapshotting, setIsSnapshotting] = useState(false);
+
+  const [shareOpen, setShareOpen] = useState(false);
+  const [collaborators, setCollaborators] =
+    useState<DocCollaboratorRow[]>(initialCollaborators);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<
+    "editor" | "reviewer" | "viewer"
+  >("reviewer");
+  const [isInviting, setIsInviting] = useState(false);
 
   const titleRef = useRef(title);
   titleRef.current = title;
@@ -400,6 +445,92 @@ export function DocEditorClient({
     }
   };
 
+  const handleInviteCollaborator = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    if (!inviteEmail.trim()) return;
+    setIsInviting(true);
+    try {
+      const res = await fetch(`/api/docs/${initialDoc.id}/collaborators`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: inviteName.trim(),
+          email: inviteEmail.trim(),
+          role: inviteRole,
+        }),
+      });
+      const data = (await res.json()) as {
+        collaborator?: DocCollaboratorRow;
+        error?: string;
+      };
+      if (!res.ok || !data.collaborator) {
+        toast.add({
+          type: "error",
+          title: "Could not add collaborator",
+          description: data.error,
+        });
+        return;
+      }
+      setCollaborators((prev) => [
+        ...prev,
+        data.collaborator as DocCollaboratorRow,
+      ]);
+      setInviteName("");
+      setInviteEmail("");
+      toast.add({
+        type: "success",
+        title: `Shared with ${data.collaborator.email}`,
+      });
+    } finally {
+      setIsInviting(false);
+    }
+  };
+
+  const handleChangeCollaboratorRole = async (
+    collaboratorId: string,
+    role: "editor" | "reviewer" | "viewer",
+  ) => {
+    const res = await fetch(`/api/docs/${initialDoc.id}/collaborators`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ collaboratorId, role }),
+    });
+    const data = (await res.json()) as {
+      collaborator?: DocCollaboratorRow;
+      error?: string;
+    };
+    if (!res.ok || !data.collaborator) {
+      toast.add({
+        type: "error",
+        title: "Could not update role",
+        description: data.error,
+      });
+      return;
+    }
+    setCollaborators((prev) =>
+      prev.map((c) =>
+        c.id === collaboratorId ? (data.collaborator as DocCollaboratorRow) : c,
+      ),
+    );
+    toast.add({ type: "success", title: "Role updated" });
+  };
+
+  const handleRemoveCollaborator = async (collab: DocCollaboratorRow) => {
+    const res = await fetch(`/api/docs/${initialDoc.id}/collaborators`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ collaboratorId: collab.id }),
+    });
+    if (!res.ok) {
+      toast.add({ type: "error", title: "Could not remove collaborator" });
+      return;
+    }
+    setCollaborators((prev) => prev.filter((c) => c.id !== collab.id));
+    toast.add({ type: "info", title: `Removed ${collab.email}` });
+  };
+
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {/* PaperTrail Top Bar */}
@@ -422,10 +553,14 @@ export function DocEditorClient({
           <Input
             aria-label="Document title"
             value={title}
+            disabled={!canEdit}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={(e) => void handleRename(e.target.value)}
             className="h-8 w-44 border-transparent bg-transparent px-2 text-sm font-semibold hover:border-border focus-visible:border-ring sm:w-64"
           />
+          <Badge variant="outline" className="hidden uppercase sm:inline-flex">
+            {DOC_ROLE_INFO[userRole].label}
+          </Badge>
           <Badge
             variant={isDirty ? "secondary" : "outline"}
             aria-live="polite"
@@ -438,6 +573,21 @@ export function DocEditorClient({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShareOpen(true)}
+          >
+            <UsersIcon data-icon="inline-start" />
+            <span className="hidden md:inline">Share</span>
+            {collaborators.length > 0 && (
+              <span className="font-mono text-[10px] opacity-75 tabular-nums">
+                ({collaborators.length})
+              </span>
+            )}
+          </Button>
+
           <Button
             type="button"
             variant="ghost"
@@ -455,7 +605,7 @@ export function DocEditorClient({
             type="button"
             variant="outline"
             size="sm"
-            disabled={isSaving || isLoadingFile}
+            disabled={!canEdit || isSaving || isLoadingFile}
             onClick={() => void handleSaveNow()}
           >
             {isSaving ? (
@@ -491,7 +641,7 @@ export function DocEditorClient({
           <Button
             type="button"
             size="sm"
-            disabled={isExporting || isLoadingFile}
+            disabled={!canConvert || isExporting || isLoadingFile}
             onClick={() => void handleSendToSign()}
           >
             {isExporting ? (
@@ -542,7 +692,7 @@ export function DocEditorClient({
               <Button
                 type="button"
                 size="sm"
-                disabled={isSnapshotting || isLoadingFile}
+                disabled={!canSaveVersion || isSnapshotting || isLoadingFile}
                 onClick={() => void handleCreateSnapshot()}
               >
                 {isSnapshotting && <Spinner data-icon="inline-start" />}
@@ -578,7 +728,7 @@ export function DocEditorClient({
                         type="button"
                         size="xs"
                         variant="outline"
-                        disabled={!v.docx_object_key}
+                        disabled={!canRestoreVersion || !v.docx_object_key}
                         onClick={() => void handleRestoreSnapshot(v)}
                       >
                         Restore
@@ -601,6 +751,196 @@ export function DocEditorClient({
           </SheetFooter>
         </SheetContent>
       </Sheet>
+
+      {/* Share & Collaborator RBAC Dialog */}
+      <Dialog open={shareOpen} onOpenChange={setShareOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Share & Access Control</DialogTitle>
+            <DialogDescription>
+              Grant signed-in users Editor, Reviewer, or Viewer access to this
+              document. All role changes and denied actions are logged in the
+              Audit Log.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-5">
+            {canManageAccess && (
+              <form
+                onSubmit={(e) => void handleInviteCollaborator(e)}
+                className="flex flex-col gap-3"
+              >
+                <FieldGroup className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                  <Field>
+                    <FieldLabel htmlFor="collab-name" className="sr-only">
+                      Name
+                    </FieldLabel>
+                    <Input
+                      id="collab-name"
+                      placeholder="Full name"
+                      value={inviteName}
+                      onChange={(e) => setInviteName(e.target.value)}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="collab-email" className="sr-only">
+                      Email
+                    </FieldLabel>
+                    <Input
+                      id="collab-email"
+                      type="email"
+                      required
+                      placeholder="colleague@company.com"
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                    />
+                  </Field>
+                  <Select
+                    value={inviteRole}
+                    onValueChange={(v) => {
+                      if (
+                        v === "editor" ||
+                        v === "reviewer" ||
+                        v === "viewer"
+                      ) {
+                        setInviteRole(v);
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Collaborator role"
+                      className="w-28"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="editor">Editor</SelectItem>
+                        <SelectItem value="reviewer">Reviewer</SelectItem>
+                        <SelectItem value="viewer">Viewer</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FieldGroup>
+                <Button type="submit" size="sm" disabled={isInviting}>
+                  {isInviting ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <PlusIcon data-icon="inline-start" />
+                  )}
+                  Add Collaborator
+                </Button>
+              </form>
+            )}
+
+            <Separator />
+
+            <div className="flex flex-col gap-2">
+              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                Collaborators ({collaborators.length})
+              </span>
+              {collaborators.length === 0 ? (
+                <p className="border border-dashed border-border p-3 text-xs text-muted-foreground">
+                  Only the document owner has access right now.
+                </p>
+              ) : (
+                <ItemGroup className="gap-2">
+                  {collaborators.map((collab) => (
+                    <Item key={collab.id} variant="outline" size="xs">
+                      <ItemContent className="min-w-0">
+                        <ItemTitle className="w-full truncate normal-case">
+                          {collab.name || collab.email}
+                        </ItemTitle>
+                        <ItemDescription className="truncate font-mono text-[10px]">
+                          {collab.email}
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        {canManageAccess ? (
+                          <>
+                            <Select
+                              value={collab.role}
+                              onValueChange={(v) => {
+                                if (
+                                  v === "editor" ||
+                                  v === "reviewer" ||
+                                  v === "viewer"
+                                ) {
+                                  void handleChangeCollaboratorRole(
+                                    collab.id,
+                                    v,
+                                  );
+                                }
+                              }}
+                            >
+                              <SelectTrigger
+                                aria-label={`Role for ${collab.email}`}
+                                className="h-8 w-26 text-xs"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectGroup>
+                                  <SelectItem value="editor">Editor</SelectItem>
+                                  <SelectItem value="reviewer">
+                                    Reviewer
+                                  </SelectItem>
+                                  <SelectItem value="viewer">Viewer</SelectItem>
+                                </SelectGroup>
+                              </SelectContent>
+                            </Select>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`Remove ${collab.email}`}
+                              onClick={() =>
+                                void handleRemoveCollaborator(collab)
+                              }
+                            >
+                              <Trash2Icon />
+                            </Button>
+                          </>
+                        ) : (
+                          <Badge variant="outline" className="uppercase">
+                            {collab.role}
+                          </Badge>
+                        )}
+                      </ItemActions>
+                    </Item>
+                  ))}
+                </ItemGroup>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {(["editor", "reviewer", "viewer"] as const).map((r) => (
+                <div
+                  key={r}
+                  className="flex flex-col gap-0.5 border border-border bg-muted/25 p-2.5"
+                >
+                  <span className="text-[10px] font-semibold tracking-wider uppercase">
+                    {DOC_ROLE_INFO[r].label}
+                  </span>
+                  <span className="text-[10px] leading-snug text-muted-foreground">
+                    {DOC_ROLE_INFO[r].description}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShareOpen(false)}
+            >
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

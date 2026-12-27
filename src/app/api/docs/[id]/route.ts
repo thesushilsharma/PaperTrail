@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { docComments, docs, docVersions, PAGE_SIZES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { canDoc, getDocAccess } from "@/lib/doc-rbac";
 import { deletePdfObject } from "@/lib/storage";
 import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
@@ -33,15 +34,11 @@ export async function GET(_request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  const { doc } = access;
 
   const [comments, versions] = await Promise.all([
     db
@@ -57,7 +54,7 @@ export async function GET(_request: Request, { params }: Context) {
   ]);
 
   return Response.json(
-    { doc, comments, versions },
+    { doc, role: access.role, comments, versions },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -79,15 +76,31 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid update payload" }, { status: 400 });
   }
 
-  const [existing] = await db
-    .select({ title: docs.title, sha256: docs.sha256 })
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!existing) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  if (!canDoc(access.role, "edit")) {
+    await safeLogWorkspaceAudit({
+      ownerId: access.doc.owner_id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: access.doc.id,
+      resourceTitle: access.doc.title,
+      action: "access_denied_rbac",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "User",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { role: access.role, attempted: "doc_patch" },
+    });
+    return Response.json(
+      { error: `Role "${access.role}" cannot edit this document` },
+      { status: 403 },
+    );
+  }
+  const existing = access.doc;
 
   const [updated] = await db
     .update(docs)
@@ -95,12 +108,12 @@ export async function PATCH(request: Request, { params }: Context) {
       ...body,
       updated_at: new Date(),
     })
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
+    .where(eq(docs.id, id))
     .returning();
 
   const renamed = body.title !== undefined && body.title !== existing.title;
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: access.doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: updated.id,
@@ -133,6 +146,31 @@ export async function DELETE(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
+    return Response.json({ error: "Document not found" }, { status: 404 });
+  }
+  if (!canDoc(access.role, "delete")) {
+    await safeLogWorkspaceAudit({
+      ownerId: access.doc.owner_id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: access.doc.id,
+      resourceTitle: access.doc.title,
+      action: "access_denied_rbac",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "User",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { role: access.role, attempted: "doc_delete" },
+    });
+    return Response.json(
+      { error: "Only the document owner can delete this document" },
+      { status: 403 },
+    );
+  }
+
   const versionRows = await db
     .select({ docx_object_key: docVersions.docx_object_key })
     .from(docVersions)
@@ -140,7 +178,7 @@ export async function DELETE(request: Request, { params }: Context) {
 
   const [deleted] = await db
     .delete(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
+    .where(and(eq(docs.id, id), eq(docs.owner_id, access.doc.owner_id)))
     .returning({
       id: docs.id,
       title: docs.title,
@@ -153,7 +191,7 @@ export async function DELETE(request: Request, { params }: Context) {
   }
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: access.doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: deleted.id,

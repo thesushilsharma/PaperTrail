@@ -1,8 +1,7 @@
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
-import { docs, PAGE_SIZES } from "@/db/schema";
+import { PAGE_SIZES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { canDoc, getDocAccess } from "@/lib/doc-rbac";
 import { renderDocWithTakumi } from "@/lib/takumi-doc-pdf";
 import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
@@ -34,15 +33,17 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  if (!canDoc(access.role, "export")) {
+    return Response.json(
+      { error: "You do not have permission to export this document" },
+      { status: 403 },
+    );
+  }
+  const { doc } = access;
 
   let body: z.infer<typeof pdfRequestSchema> = {};
   try {
@@ -72,7 +73,7 @@ export async function POST(request: Request, { params }: Context) {
       (body.title ?? doc.title).replace(/[^\w\s-]/g, "").trim() || "document";
 
     await safeLogWorkspaceAudit({
-      ownerId: session.user.id,
+      ownerId: doc.owner_id,
       category: "doc",
       resourceType: "doc",
       resourceId: doc.id,
@@ -80,11 +81,11 @@ export async function POST(request: Request, { params }: Context) {
       action: "doc_exported_pdf",
       outcome: "view_only",
       actorId: session.user.id,
-      actorName: session.user.name || session.user.email || "Owner",
+      actorName: session.user.name || session.user.email || "User",
       actorEmail: session.user.email || "",
       sha256After: doc.sha256,
       request,
-      metadata: { engine: "takumi-pdf" },
+      metadata: { engine: "takumi-pdf", role: access.role },
     });
 
     return new Response(

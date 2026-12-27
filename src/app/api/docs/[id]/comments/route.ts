@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { docComments, docs } from "@/db/schema";
+import { docComments } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { canDoc, getDocAccess } from "@/lib/doc-rbac";
 import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
@@ -23,13 +24,41 @@ const deleteCommentSchema = z.object({
 
 type Context = { params: Promise<{ id: string }> };
 
-async function verifyOwnerDoc(userId: string, docId: string) {
-  const [doc] = await db
-    .select({ id: docs.id })
-    .from(docs)
-    .where(and(eq(docs.id, docId), eq(docs.owner_id, userId)))
-    .limit(1);
-  return doc ?? null;
+async function requireCommentAccess(
+  request: Request,
+  docId: string,
+  user: { id: string; name?: string | null; email?: string | null },
+  attempted: string,
+) {
+  const access = await getDocAccess(docId, user);
+  if (!access) {
+    return {
+      error: Response.json({ error: "Document not found" }, { status: 404 }),
+    };
+  }
+  if (!canDoc(access.role, "comment")) {
+    await safeLogWorkspaceAudit({
+      ownerId: access.doc.owner_id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: access.doc.id,
+      resourceTitle: access.doc.title,
+      action: "access_denied_rbac",
+      outcome: "denied",
+      actorId: user.id,
+      actorName: user.name || user.email || "User",
+      actorEmail: user.email || "",
+      request,
+      metadata: { role: access.role, attempted },
+    });
+    return {
+      error: Response.json(
+        { error: `Role "${access.role}" cannot comment on this document` },
+        { status: 403 },
+      ),
+    };
+  }
+  return { access };
 }
 
 export async function POST(request: Request, { params }: Context) {
@@ -41,9 +70,14 @@ export async function POST(request: Request, { params }: Context) {
   if (!uuidSchema.safeParse(id).success) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
-  if (!(await verifyOwnerDoc(session.user.id, id))) {
-    return Response.json({ error: "Document not found" }, { status: 404 });
-  }
+  const guard = await requireCommentAccess(
+    request,
+    id,
+    session.user,
+    "add_comment",
+  );
+  if (guard.error) return guard.error;
+  const { access } = guard;
 
   let body: z.infer<typeof createCommentSchema>;
   try {
@@ -65,17 +99,22 @@ export async function POST(request: Request, { params }: Context) {
     .returning();
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: access.doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: id,
+    resourceTitle: access.doc.title,
     action: "doc_comment_added",
     outcome: "edited",
     actorId: session.user.id,
     actorName: session.user.name || session.user.email || "Author",
     actorEmail: session.user.email || "",
     request,
-    metadata: { commentId: comment.id, hasQuote: Boolean(body.quote) },
+    metadata: {
+      commentId: comment.id,
+      hasQuote: Boolean(body.quote),
+      role: access.role,
+    },
   });
 
   return Response.json(
@@ -93,9 +132,14 @@ export async function PATCH(request: Request, { params }: Context) {
   if (!uuidSchema.safeParse(id).success) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
-  if (!(await verifyOwnerDoc(session.user.id, id))) {
-    return Response.json({ error: "Document not found" }, { status: 404 });
-  }
+  const guard = await requireCommentAccess(
+    request,
+    id,
+    session.user,
+    "resolve_comment",
+  );
+  if (guard.error) return guard.error;
+  const { access } = guard;
 
   let body: z.infer<typeof patchCommentSchema>;
   try {
@@ -115,17 +159,22 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: access.doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: id,
+    resourceTitle: access.doc.title,
     action: "doc_comment_resolved",
     outcome: "edited",
     actorId: session.user.id,
     actorName: session.user.name || session.user.email || "Author",
     actorEmail: session.user.email || "",
     request,
-    metadata: { commentId: comment.id, resolved: body.resolved },
+    metadata: {
+      commentId: comment.id,
+      resolved: body.resolved,
+      role: access.role,
+    },
   });
 
   return Response.json(
@@ -143,9 +192,14 @@ export async function DELETE(request: Request, { params }: Context) {
   if (!uuidSchema.safeParse(id).success) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
-  if (!(await verifyOwnerDoc(session.user.id, id))) {
-    return Response.json({ error: "Document not found" }, { status: 404 });
-  }
+  const guard = await requireCommentAccess(
+    request,
+    id,
+    session.user,
+    "delete_comment",
+  );
+  if (guard.error) return guard.error;
+  const { access } = guard;
 
   let body: z.infer<typeof deleteCommentSchema>;
   try {
@@ -159,17 +213,18 @@ export async function DELETE(request: Request, { params }: Context) {
     .where(and(eq(docComments.id, body.commentId), eq(docComments.doc_id, id)));
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: access.doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: id,
+    resourceTitle: access.doc.title,
     action: "doc_comment_deleted",
     outcome: "edited",
     actorId: session.user.id,
     actorName: session.user.name || session.user.email || "Author",
     actorEmail: session.user.email || "",
     request,
-    metadata: { commentId: body.commentId },
+    metadata: { commentId: body.commentId, role: access.role },
   });
 
   return Response.json({ ok: true });

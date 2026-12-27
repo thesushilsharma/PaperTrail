@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { docs } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { canDoc, getDocAccess } from "@/lib/doc-rbac";
 import { generateStarterDocx } from "@/lib/docx-templates";
 import { sha256Hex } from "@/lib/server-crypto";
 import { DOCX_MIME, downloadDocxObject, uploadDocxObject } from "@/lib/storage";
@@ -23,15 +24,11 @@ export async function GET(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  const { doc } = access;
 
   let bytes: Uint8Array;
   if (doc.docx_object_key) {
@@ -58,7 +55,7 @@ export async function GET(request: Request, { params }: Context) {
   const fileName = `${safeName.replace(/\s+/g, "-")}.docx`;
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: doc.id,
@@ -66,11 +63,11 @@ export async function GET(request: Request, { params }: Context) {
     action: "doc_opened",
     outcome: "view_only",
     actorId: session.user.id,
-    actorName: session.user.name || session.user.email || "Owner",
+    actorName: session.user.name || session.user.email || "User",
     actorEmail: session.user.email || "",
     sha256After: doc.sha256 ?? sha256Hex(bytes),
     request,
-    metadata: { fileSize: bytes.byteLength },
+    metadata: { fileSize: bytes.byteLength, role: access.role },
   });
 
   return new Response(
@@ -101,14 +98,31 @@ export async function PUT(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
+  }
+  const { doc } = access;
+
+  if (!canDoc(access.role, "edit")) {
+    await safeLogWorkspaceAudit({
+      ownerId: doc.owner_id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: doc.id,
+      resourceTitle: doc.title,
+      action: "access_denied_rbac",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "User",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { role: access.role, attempted: "save_docx" },
+    });
+    return Response.json(
+      { error: `Role "${access.role}" cannot save edits to this document` },
+      { status: 403 },
+    );
   }
 
   const bytes = new Uint8Array(await request.arrayBuffer());
@@ -136,7 +150,7 @@ export async function PUT(request: Request, { params }: Context) {
     .returning();
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: doc.id,
@@ -144,7 +158,7 @@ export async function PUT(request: Request, { params }: Context) {
     action: "doc_edited_saved",
     outcome: "edited",
     actorId: session.user.id,
-    actorName: session.user.name || session.user.email || "Owner",
+    actorName: session.user.name || session.user.email || "User",
     actorEmail: session.user.email || "",
     sha256Before: doc.sha256,
     sha256After: hash,
@@ -153,6 +167,7 @@ export async function PUT(request: Request, { params }: Context) {
       previousBytes: doc.file_size,
       nextBytes: bytes.byteLength,
       byteDelta: bytes.byteLength - doc.file_size,
+      role: access.role,
     },
   });
 

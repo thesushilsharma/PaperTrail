@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { db } from "@/db";
 import { docs, envelopes } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { appendAuditEvent, isValidPdfMagicBytes } from "@/lib/crypto-seal";
+import { canDoc, getDocAccess } from "@/lib/doc-rbac";
 import { getRequestClientInfo, sha256Hex } from "@/lib/server-crypto";
 import { uploadPdfObject } from "@/lib/storage";
 import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
@@ -30,15 +31,31 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  if (!canDoc(access.role, "convert")) {
+    await safeLogWorkspaceAudit({
+      ownerId: access.doc.owner_id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: access.doc.id,
+      resourceTitle: access.doc.title,
+      action: "access_denied_rbac",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "User",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { role: access.role, attempted: "convert_to_envelope" },
+    });
+    return Response.json(
+      { error: `Role "${access.role}" cannot send this document for signing` },
+      { status: 403 },
+    );
+  }
+  const { doc } = access;
 
   let formData: FormData;
   try {

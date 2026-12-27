@@ -1,10 +1,10 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray, or, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DocsListClient } from "@/components/docs-list-client";
 import { Spinner } from "@/components/ui/spinner";
 import { db } from "@/db";
-import { docs } from "@/db/schema";
+import { type DocRole, docCollaborators, docs } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 
 async function DocsLoader() {
@@ -13,14 +13,47 @@ async function DocsLoader() {
     redirect("/auth/sign-in");
   }
 
+  const normalizedEmail = (session.user.email ?? "").trim().toLowerCase();
+  const sharedEntries = await db
+    .select({ doc_id: docCollaborators.doc_id, role: docCollaborators.role })
+    .from(docCollaborators)
+    .where(
+      normalizedEmail
+        ? or(
+            eq(docCollaborators.user_id, session.user.id),
+            sql`LOWER(${docCollaborators.email}) = ${normalizedEmail}`,
+          )
+        : eq(docCollaborators.user_id, session.user.id),
+    );
+
+  const roleMap = new Map<string, DocRole>();
+  for (const entry of sharedEntries) {
+    roleMap.set(entry.doc_id, entry.role);
+  }
+  const sharedIds = [...roleMap.keys()];
+
   const rows = await db
     .select()
     .from(docs)
-    .where(eq(docs.owner_id, session.user.id))
+    .where(
+      sharedIds.length > 0
+        ? or(eq(docs.owner_id, session.user.id), inArray(docs.id, sharedIds))
+        : eq(docs.owner_id, session.user.id),
+    )
     .orderBy(desc(docs.updated_at))
     .limit(100);
 
-  return <DocsListClient initialDocs={rows} />;
+  return (
+    <DocsListClient
+      initialDocs={rows.map((row) => ({
+        ...row,
+        access_role:
+          row.owner_id === session.user.id
+            ? ("owner" as DocRole)
+            : (roleMap.get(row.id) ?? ("viewer" as DocRole)),
+      }))}
+    />
+  );
 }
 
 export default function DocsPage() {

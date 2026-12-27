@@ -5,6 +5,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -205,9 +206,40 @@ export const docVersions = pgTable("doc_versions", {
     .defaultNow(),
 });
 
+export const DOC_ROLES = ["owner", "editor", "reviewer", "viewer"] as const;
+export type DocRole = (typeof DOC_ROLES)[number];
+
+export const docCollaborators = pgTable(
+  "doc_collaborators",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    doc_id: uuid("doc_id")
+      .notNull()
+      .references(() => docs.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    user_id: text("user_id"),
+    name: text("name").notNull().default(""),
+    role: text("role").$type<DocRole>().notNull().default("viewer"),
+    invited_by: text("invited_by").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updated_at: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("doc_collaborators_doc_email_idx").on(
+      table.doc_id,
+      table.email,
+    ),
+  ],
+);
+
 export type DocRow = typeof docs.$inferSelect;
 export type DocCommentRow = typeof docComments.$inferSelect;
 export type DocVersionRow = typeof docVersions.$inferSelect;
+export type DocCollaboratorRow = typeof docCollaborators.$inferSelect;
 
 export const WORKSPACE_AUDIT_CATEGORIES = [
   "envelope",
@@ -248,6 +280,9 @@ export const WORKSPACE_AUDIT_ACTIONS = [
   "doc_comment_added",
   "doc_comment_resolved",
   "doc_comment_deleted",
+  "doc_collaborator_added",
+  "doc_collaborator_role_changed",
+  "doc_collaborator_removed",
   "doc_deleted",
   // Security / Access / Verification
   "access_denied_rbac",

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { docs, docVersions } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { canDoc, getDocAccess } from "@/lib/doc-rbac";
 import { sha256Hex } from "@/lib/server-crypto";
 import { downloadDocxObject, uploadDocxObject } from "@/lib/storage";
 import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
@@ -25,15 +26,31 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  if (!canDoc(access.role, "saveVersion")) {
+    await safeLogWorkspaceAudit({
+      ownerId: access.doc.owner_id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: access.doc.id,
+      resourceTitle: access.doc.title,
+      action: "access_denied_rbac",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "User",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { role: access.role, attempted: "save_version" },
+    });
+    return Response.json(
+      { error: `Role "${access.role}" cannot save snapshots` },
+      { status: 403 },
+    );
+  }
+  const { doc } = access;
 
   const [latest] = await db
     .select({ version_number: docVersions.version_number })
@@ -98,7 +115,7 @@ export async function POST(request: Request, { params }: Context) {
     .returning();
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: doc.id,
@@ -111,7 +128,7 @@ export async function POST(request: Request, { params }: Context) {
     sha256Before: doc.sha256,
     sha256After: snapshotBytes ? sha256Hex(snapshotBytes) : doc.sha256,
     request,
-    metadata: { versionNumber: nextNum, label },
+    metadata: { versionNumber: nextNum, label, role: access.role },
   });
 
   return Response.json(
@@ -137,14 +154,31 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  const [doc] = await db
-    .select()
-    .from(docs)
-    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .limit(1);
-  if (!doc) {
+  const access = await getDocAccess(id, session.user);
+  if (!access) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+  if (!canDoc(access.role, "restoreVersion")) {
+    await safeLogWorkspaceAudit({
+      ownerId: access.doc.owner_id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: access.doc.id,
+      resourceTitle: access.doc.title,
+      action: "access_denied_rbac",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "User",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { role: access.role, attempted: "restore_version" },
+    });
+    return Response.json(
+      { error: `Role "${access.role}" cannot restore versions` },
+      { status: 403 },
+    );
+  }
+  const { doc } = access;
 
   const [version] = await db
     .select()
@@ -181,7 +215,7 @@ export async function PATCH(request: Request, { params }: Context) {
     .returning();
 
   await safeLogWorkspaceAudit({
-    ownerId: session.user.id,
+    ownerId: doc.owner_id,
     category: "doc",
     resourceType: "doc",
     resourceId: doc.id,
@@ -197,6 +231,7 @@ export async function PATCH(request: Request, { params }: Context) {
     metadata: {
       restoredVersionNumber: version.version_number,
       label: version.label,
+      role: access.role,
     },
   });
 
