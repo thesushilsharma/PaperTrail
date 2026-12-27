@@ -240,7 +240,7 @@ export function EnvelopeDetailClient({
           <Button
             variant="ghost"
             size="sm"
-            render={<Link href="/dashboard" />}
+            render={<Link href="/envelopes" />}
             nativeButton={false}
           >
             <ArrowLeftIcon data-icon="inline-start" />

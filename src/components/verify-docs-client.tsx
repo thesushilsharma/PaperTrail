@@ -264,7 +264,7 @@ export function VerifyDocsClient() {
           <Button
             variant="outline"
             size="sm"
-            render={<Link href="/dashboard" />}
+            render={<Link href="/envelopes" />}
             nativeButton={false}
           >
             Envelopes

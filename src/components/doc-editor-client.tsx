@@ -259,7 +259,7 @@ export function DocEditorClient({
         title: "Converted to PDF",
         description: "Opening signing envelope…",
       });
-      router.push(`/dashboard/${payload.envelopeId}`);
+      router.push(`/envelopes/${payload.envelopeId}`);
     } catch (err) {
       toast.add({
         type: "error",

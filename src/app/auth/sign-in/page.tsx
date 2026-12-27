@@ -39,7 +39,7 @@ export default function SignInPage() {
         return;
       }
       // Full page load resets any Realtime client and ensures SSR session cookies apply cleanly.
-      window.location.assign("/dashboard");
+      window.location.assign("/envelopes");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not sign in right now.",

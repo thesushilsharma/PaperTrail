@@ -646,7 +646,7 @@ export function PaperTrailWorkbench() {
               <Button
                 size="sm"
                 variant="outline"
-                render={<Link href="/dashboard" />}
+                render={<Link href="/envelopes" />}
                 nativeButton={false}
               >
                 Envelopes

@@ -441,7 +441,7 @@ export function EnvelopesDashboard({
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      href={`/dashboard/${envelope.id}`}
+                      href={`/envelopes/${envelope.id}`}
                       className="font-heading truncate text-lg font-medium text-foreground hover:underline"
                     >
                       {envelope.title}
@@ -470,7 +470,7 @@ export function EnvelopesDashboard({
                   <Button
                     variant="outline"
                     size="sm"
-                    render={<Link href={`/dashboard/${envelope.id}`} />}
+                    render={<Link href={`/envelopes/${envelope.id}`} />}
                     nativeButton={false}
                   >
                     Manage
@@ -772,7 +772,7 @@ export function EnvelopesDashboard({
             {createdLinks && (
               <Button
                 variant="outline"
-                render={<Link href={`/dashboard/${createdLinks.envelopeId}`} />}
+                render={<Link href={`/envelopes/${createdLinks.envelopeId}`} />}
                 nativeButton={false}
               >
                 View Audit Trail

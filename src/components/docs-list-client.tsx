@@ -176,7 +176,7 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
           <Button
             variant="outline"
             size="sm"
-            render={<Link href="/dashboard" />}
+            render={<Link href="/envelopes" />}
             nativeButton={false}
           >
             Envelopes
@@ -288,7 +288,7 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
                     <Badge variant="outline">.docx</Badge>
                     {doc.last_envelope_id && (
                       <Link
-                        href={`/dashboard/${doc.last_envelope_id}`}
+                        href={`/envelopes/${doc.last_envelope_id}`}
                         className="text-[11px] font-medium text-foreground underline underline-offset-4"
                       >
                         Sent to Signing

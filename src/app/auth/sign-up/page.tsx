@@ -40,7 +40,7 @@ export default function SignUpPage() {
         setIsPending(false);
         return;
       }
-      window.location.assign("/dashboard");
+      window.location.assign("/envelopes");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not create account.",
