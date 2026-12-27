@@ -37,14 +37,14 @@ export function UploadDropzone({
   };
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-16">
-      <div className="flex w-full max-w-3xl flex-col gap-12">
+    <div className="flex flex-1 flex-col items-center justify-center px-4 py-6 sm:px-6 sm:py-8">
+      <div className="flex w-full max-w-3xl flex-col gap-6 sm:gap-8">
         {/* Clean Editorial Hero */}
-        <div className="flex flex-col items-center gap-3 text-center">
-          <h1 className="font-heading max-w-xl text-4xl leading-tight font-semibold tracking-tight text-foreground sm:text-5xl">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <h1 className="font-heading max-w-2xl text-3xl leading-[1.12] font-semibold tracking-tight text-foreground sm:text-4xl lg:text-[2.75rem]">
             Draft, sign, and seal documents.
           </h1>
-          <p className="max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
             Drop a PDF below to sign privately in your browser—or manage
             multi-party envelopes and drafts across your workspace.
           </p>
@@ -63,13 +63,13 @@ export function UploadDropzone({
           }}
           onDrop={handleDrop}
           className={cn(
-            "flex flex-col items-center gap-6 border border-dashed bg-card px-8 py-16 text-center transition-colors",
+            "flex flex-col items-center gap-4 border border-dashed bg-card px-6 py-8 text-center transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] sm:gap-5 sm:px-8 sm:py-11",
             isDragging
               ? "border-primary bg-muted/60"
-              : "border-border hover:border-foreground/40",
+              : "border-border [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/40",
           )}
         >
-          <div className="flex size-12 items-center justify-center border border-border bg-muted/50 text-foreground">
+          <div className="flex size-11 items-center justify-center border border-border bg-muted/50 text-foreground">
             {isLoading ? (
               <Spinner />
             ) : (
@@ -131,7 +131,7 @@ export function UploadDropzone({
         <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3">
           <Link
             href="/verify"
-            className="group flex flex-col gap-2 bg-card p-6 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
+            className="group flex flex-col gap-1.5 bg-card p-4 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] sm:p-5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
           >
             <div className="flex items-center justify-between">
               <ShieldCheckIcon
@@ -152,8 +152,8 @@ export function UploadDropzone({
           </Link>
 
           <Link
-            href="/dashboard"
-            className="group flex flex-col gap-2 bg-card p-6 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
+            href="/envelopes"
+            className="group flex flex-col gap-1.5 bg-card p-4 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] sm:p-5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
           >
             <div className="flex items-center justify-between">
               <SendIcon
@@ -176,7 +176,7 @@ export function UploadDropzone({
 
           <Link
             href="/docs"
-            className="group flex flex-col gap-2 bg-card p-6 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
+            className="group flex flex-col gap-1.5 bg-card p-4 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] sm:p-5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
           >
             <div className="flex items-center justify-between">
               <FilePenLineIcon
