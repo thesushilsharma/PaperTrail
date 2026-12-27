@@ -420,7 +420,7 @@ export function SigningSessionClient({ token }: { token: string }) {
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)]">
         <div className="flex min-w-0 items-center gap-3">
           <SignatureIcon className="size-5 shrink-0" aria-hidden="true" />
           <div className="flex min-w-0 flex-col">
@@ -455,8 +455,8 @@ export function SigningSessionClient({ token }: { token: string }) {
         </Button>
       </header>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-muted/60">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-muted/60">
           {placementLabel && (
             <div className="sticky top-0 z-30 flex items-center justify-between bg-primary px-4 py-2 text-xs text-primary-foreground">
               <span>Click anywhere on a page to place {placementLabel}.</span>
@@ -519,7 +519,7 @@ export function SigningSessionClient({ token }: { token: string }) {
           </div>
         </main>
 
-        <aside className="flex w-68 shrink-0 flex-col border-l border-border bg-card">
+        <aside className="flex max-h-[42dvh] w-full shrink-0 flex-col border-t border-border bg-card md:max-h-none md:w-68 md:border-t-0 md:border-l">
           <ScrollArea className="min-h-0 flex-1">
             <div className="flex flex-col gap-5 p-4">
               <section className="flex flex-col gap-2">

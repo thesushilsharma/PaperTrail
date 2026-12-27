@@ -235,7 +235,7 @@ export function EnvelopeDetailClient({
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-6">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -261,6 +261,8 @@ export function EnvelopeDetailClient({
         <div className="flex items-center gap-2">
           <Badge
             variant={auditLive.status === "live" ? "secondary" : "outline"}
+            aria-live="polite"
+            className="min-w-24 justify-center"
           >
             <RadioIcon className="mr-1 size-3" aria-hidden="true" />
             {auditLive.status === "live" ? "Live Audit" : "Syncing"}

@@ -311,7 +311,7 @@ export function EnvelopesDashboard({
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* Header */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-6">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
         <div className="flex items-center gap-3">
           <Link
             href="/"
@@ -325,7 +325,8 @@ export function EnvelopesDashboard({
           <Badge variant="outline">Envelopes</Badge>
           <Badge
             variant={status === "live" ? "secondary" : "outline"}
-            className="hidden gap-1 sm:inline-flex"
+            aria-live="polite"
+            className="hidden min-w-18 justify-center gap-1 sm:inline-flex"
           >
             <RadioIcon className="size-3" aria-hidden="true" />
             {status === "live"

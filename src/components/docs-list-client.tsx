@@ -109,15 +109,20 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
 
   const handleDelete = async (doc: DocRow) => {
     setIsDeleting(true);
+    const previous = rows;
+    setRows((prev) => prev.filter((item) => item.id !== doc.id));
+    setPendingDelete(null);
     try {
       const res = await fetch(`/api/docs/${doc.id}`, { method: "DELETE" });
       if (res.ok) {
-        setRows((prev) => prev.filter((item) => item.id !== doc.id));
-        setPendingDelete(null);
         toast.add({ type: "info", title: `Deleted "${doc.title}"` });
       } else {
+        setRows(previous);
         toast.add({ type: "error", title: "Could not delete document" });
       }
+    } catch {
+      setRows(previous);
+      toast.add({ type: "error", title: "Network error" });
     } finally {
       setIsDeleting(false);
     }
@@ -137,7 +142,7 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
         }}
       />
 
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-6">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
         <div className="flex items-center gap-3">
           <Link
             href="/"

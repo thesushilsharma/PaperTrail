@@ -505,7 +505,7 @@ export function PaperTrailWorkbench() {
       />
 
       {/* Top Application Header */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)]">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -666,7 +666,7 @@ export function PaperTrailWorkbench() {
           />
         </main>
       ) : (
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
           {/* Left Page Thumbnails Rail */}
           <PdfThumbnails
             pdf={pdfProxy}
@@ -679,7 +679,7 @@ export function PaperTrailWorkbench() {
           {/* Center Scrollable PDF Desk */}
           <main
             ref={deskScrollRef}
-            className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-muted/60"
+            className="flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-muted/60"
           >
             {/* Active placement banner */}
             {placementLabel && (
@@ -726,7 +726,7 @@ export function PaperTrailWorkbench() {
           </main>
 
           {/* Right Tools & Integrity Inspector */}
-          <aside className="flex w-72 shrink-0 flex-col border-l border-border bg-card">
+          <aside className="flex max-h-[42dvh] w-full shrink-0 flex-col border-t border-border bg-card md:max-h-none md:w-72 md:border-t-0 md:border-l">
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex flex-col gap-5 p-4">
                 {/* Place Fields Palette */}
@@ -1063,7 +1063,7 @@ export function PaperTrailWorkbench() {
             </ScrollArea>
 
             {/* Footer Shortcuts Hint */}
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-border bg-muted/40 px-4 py-2 text-[10px] tracking-wide text-muted-foreground">
+            <div className="hidden shrink-0 flex-wrap items-center gap-1.5 border-t border-border bg-muted/40 px-4 py-2 text-[10px] tracking-wide text-muted-foreground md:flex">
               <Kbd>Arrows</Kbd>
               <span>nudge</span>
               <span>·</span>

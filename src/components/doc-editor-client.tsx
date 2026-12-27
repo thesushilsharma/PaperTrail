@@ -345,7 +345,7 @@ export function DocEditorClient({
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       {/* PaperTrail Top Bar */}
-      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
+      <header className="flex min-h-13 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3 pt-[env(safe-area-inset-top,0px)] sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Button
             variant="ghost"
@@ -370,7 +370,8 @@ export function DocEditorClient({
           />
           <Badge
             variant={isDirty ? "secondary" : "outline"}
-            className="hidden sm:inline-flex"
+            aria-live="polite"
+            className="hidden min-w-18 justify-center sm:inline-flex"
           >
             {isSaving ? "Saving…" : isDirty ? "Unsaved" : "Saved"}
           </Badge>
@@ -529,7 +530,7 @@ export function DocEditorClient({
             </ScrollArea>
           </div>
 
-          <SheetFooter className="border-t border-border p-4">
+          <SheetFooter className="border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]">
             <Button
               type="button"
               variant="outline"

@@ -230,7 +230,7 @@ export function VerifyDocsClient() {
         }}
       />
 
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-6">
+      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
         <div className="flex items-center gap-3">
           <Link
             href="/"
@@ -386,6 +386,10 @@ export function VerifyDocsClient() {
               <Input
                 aria-label="SHA-256 document hash"
                 placeholder="64-character hex SHA-256 fingerprint…"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="search"
                 value={hashInput}
                 onChange={(e) => setHashInput(e.target.value)}
                 className="font-mono text-xs tabular-nums"

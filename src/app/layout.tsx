@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Caveat,
   Dancing_Script,
@@ -50,6 +50,17 @@ export const metadata: Metadata = {
   title: "PaperTrail — Draft, Sign & Seal Documents",
   description:
     "Sign PDFs locally in your browser, manage multi-party signing envelopes with live audit trails, and draft documents that convert straight to PDF.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1c1917" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
