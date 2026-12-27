@@ -1,0 +1,95 @@
+import {
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const ENVELOPE_STATUSES = ["draft", "sent", "completed"] as const;
+export type EnvelopeStatus = (typeof ENVELOPE_STATUSES)[number];
+
+export const SIGNER_ROLES = ["signer", "reviewer", "viewer"] as const;
+export type SignerRole = (typeof SIGNER_ROLES)[number];
+
+export const SIGNER_STATUSES = ["pending", "viewed", "signed"] as const;
+export type SignerStatus = (typeof SIGNER_STATUSES)[number];
+
+export const AUDIT_ACTIONS = [
+  "created",
+  "sent",
+  "viewed",
+  "signed",
+  "completed",
+  "downloaded",
+  "link_rotated",
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+/**
+ * All column keys use snake_case so @neon/realtime-drizzle can serialize
+ * Drizzle queries directly into Realtime live queries without key mismatches.
+ * RLS is intentionally left off: Realtime authorizes via sealed queries, and
+ * every Route Handler enforces owner/token scoping before querying or sealing.
+ */
+export const envelopes = pgTable("envelopes", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  owner_id: text("owner_id").notNull(),
+  owner_email: text("owner_email").notNull(),
+  title: text("title").notNull(),
+  file_name: text("file_name").notNull(),
+  original_object_key: text("original_object_key").notNull(),
+  original_sha256: text("original_sha256").notNull(),
+  signed_object_key: text("signed_object_key"),
+  signed_sha256: text("signed_sha256"),
+  file_size: integer("file_size").notNull(),
+  page_count: integer("page_count").notNull(),
+  status: text("status").$type<EnvelopeStatus>().notNull().default("draft"),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updated_at: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  completed_at: timestamp("completed_at", { withTimezone: true }),
+});
+
+export const envelopeSigners = pgTable("envelope_signers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  envelope_id: uuid("envelope_id")
+    .notNull()
+    .references(() => envelopes.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  role: text("role").$type<SignerRole>().notNull().default("signer"),
+  token_hash: text("token_hash").notNull().unique(),
+  status: text("status").$type<SignerStatus>().notNull().default("pending"),
+  viewed_at: timestamp("viewed_at", { withTimezone: true }),
+  signed_at: timestamp("signed_at", { withTimezone: true }),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const auditEvents = pgTable("audit_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  envelope_id: uuid("envelope_id")
+    .notNull()
+    .references(() => envelopes.id, { onDelete: "cascade" }),
+  actor_id: text("actor_id"),
+  actor_name: text("actor_name").notNull(),
+  actor_email: text("actor_email").notNull(),
+  action: text("action").$type<AuditAction>().notNull(),
+  pdf_sha256: text("pdf_sha256").notNull(),
+  ip_address: text("ip_address"),
+  user_agent: text("user_agent"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export type EnvelopeRow = typeof envelopes.$inferSelect;
+export type EnvelopeSignerRow = typeof envelopeSigners.$inferSelect;
+export type AuditEventRow = typeof auditEvents.$inferSelect;

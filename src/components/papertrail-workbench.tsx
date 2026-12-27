@@ -17,6 +17,7 @@ import {
   TypeIcon,
   XIcon,
 } from "lucide-react";
+import Link from "next/link";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PdfPageCanvas } from "@/components/pdf-page-canvas";
@@ -620,15 +621,24 @@ export function PaperTrailWorkbench() {
               </Button>
             </>
           ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isOpeningPdf}
-              onClick={() => void handleLoadSample()}
-            >
-              Try Sample NDA
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isOpeningPdf}
+                onClick={() => void handleLoadSample()}
+              >
+                Try Sample NDA
+              </Button>
+              <Button
+                size="sm"
+                render={<Link href="/dashboard" />}
+                nativeButton={false}
+              >
+                Envelopes
+              </Button>
+            </div>
           )}
         </div>
       </header>
