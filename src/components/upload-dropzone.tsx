@@ -78,7 +78,12 @@ export function UploadDropzone({
           </div>
 
           <div className="flex flex-col gap-1">
-            <p className="font-heading text-xl font-medium text-foreground">
+            <p
+              className={cn(
+                "font-heading text-xl font-medium text-foreground",
+                isLoading && "shimmer",
+              )}
+            >
               {isLoading ? "Opening PDF…" : "Drop a PDF to sign"}
             </p>
             <p className="inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground">

@@ -373,7 +373,9 @@ export function DocEditorClient({
             aria-live="polite"
             className="hidden min-w-18 justify-center sm:inline-flex"
           >
-            {isSaving ? "Saving…" : isDirty ? "Unsaved" : "Saved"}
+            <span className={isSaving ? "shimmer" : undefined}>
+              {isSaving ? "Saving…" : isDirty ? "Unsaved" : "Saved"}
+            </span>
           </Badge>
         </div>
 
@@ -449,7 +451,7 @@ export function DocEditorClient({
         {isLoadingFile && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-background/85">
             <Spinner className="size-6" />
-            <span className="text-xs tracking-wider text-muted-foreground uppercase">
+            <span className="shimmer text-xs tracking-wider text-muted-foreground uppercase">
               Opening Word document…
             </span>
           </div>

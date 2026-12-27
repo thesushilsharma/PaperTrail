@@ -592,7 +592,9 @@ export function SignatureDialog({
                 </div>
               ) : (
                 <div className="flex h-36 items-center justify-center border border-dashed border-border bg-muted/40 text-xs tracking-wider text-muted-foreground uppercase">
-                  {isProcessingUpload ? "Processing image..." : "Preview area"}
+                  <span className={isProcessingUpload ? "shimmer" : undefined}>
+                    {isProcessingUpload ? "Processing image…" : "Preview area"}
+                  </span>
                 </div>
               )}
             </FieldGroup>

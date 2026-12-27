@@ -265,7 +265,11 @@ export function EnvelopeDetailClient({
             className="min-w-24 justify-center"
           >
             <RadioIcon className="mr-1 size-3" aria-hidden="true" />
-            {auditLive.status === "live" ? "Live Audit" : "Syncing"}
+            <span
+              className={auditLive.status !== "live" ? "shimmer" : undefined}
+            >
+              {auditLive.status === "live" ? "Live Audit" : "Syncing"}
+            </span>
           </Badge>
           <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
             <PlusIcon data-icon="inline-start" />

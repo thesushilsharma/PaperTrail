@@ -72,7 +72,7 @@ export function MarginRuler({
   };
 
   return (
-    <div className="flex shrink-0 justify-center overflow-x-auto border-b border-border bg-muted/50 px-6 py-0.5 select-none">
+    <div className="scroll-fade-x flex shrink-0 justify-center overflow-x-auto border-b border-border bg-muted/50 px-6 py-0.5 select-none">
       <div
         ref={trackRef}
         style={{ width: pageWidthPx }}

@@ -329,11 +329,17 @@ export function EnvelopesDashboard({
             className="hidden min-w-18 justify-center gap-1 sm:inline-flex"
           >
             <RadioIcon className="size-3" aria-hidden="true" />
-            {status === "live"
-              ? "Live"
-              : status === "error"
-                ? "Offline"
-                : "Syncing"}
+            <span
+              className={
+                status !== "live" && status !== "error" ? "shimmer" : undefined
+              }
+            >
+              {status === "live"
+                ? "Live"
+                : status === "error"
+                  ? "Offline"
+                  : "Syncing"}
+            </span>
           </Badge>
         </div>
 

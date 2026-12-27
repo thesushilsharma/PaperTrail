@@ -315,7 +315,7 @@ export function SigningSessionClient({ token }: { token: string }) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background">
         <Spinner className="size-6" />
-        <p className="text-xs tracking-wider text-muted-foreground uppercase">
+        <p className="shimmer text-xs tracking-wider text-muted-foreground uppercase">
           Loading signing envelope…
         </p>
       </div>
