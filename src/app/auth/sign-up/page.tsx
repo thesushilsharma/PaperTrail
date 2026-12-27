@@ -73,8 +73,8 @@ export default function SignUpPage() {
               Sign Up
             </CardTitle>
             <CardDescription>
-              Powered by Neon Managed Auth. Store PDFs in Object Storage and
-              track signer status in real time.
+              Create an account to send signing links, track signer status in
+              real time, and export audit certificates.
             </CardDescription>
           </CardHeader>
           <form onSubmit={(e) => void handleSubmit(e)}>

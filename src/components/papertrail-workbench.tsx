@@ -25,7 +25,6 @@ import { PdfThumbnails } from "@/components/pdf-thumbnails";
 import { SignatureDialog } from "@/components/signature-dialog";
 import { SignedResultDialog } from "@/components/signed-result-dialog";
 import { StampDialog } from "@/components/stamp-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -512,10 +511,6 @@ export function PaperTrailWorkbench() {
             </span>
           </button>
 
-          <Badge variant="outline" className="hidden sm:inline-flex">
-            Phase 1
-          </Badge>
-
           {doc && (
             <>
               <Separator
@@ -623,17 +618,8 @@ export function PaperTrailWorkbench() {
           ) : (
             <div className="flex items-center gap-2">
               <Button
-                type="button"
                 size="sm"
-                variant="outline"
-                disabled={isOpeningPdf}
-                onClick={() => void handleLoadSample()}
-              >
-                Try Sample NDA
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
+                variant="ghost"
                 render={<Link href="/docs" />}
                 nativeButton={false}
               >
@@ -641,6 +627,7 @@ export function PaperTrailWorkbench() {
               </Button>
               <Button
                 size="sm"
+                variant="outline"
                 render={<Link href="/dashboard" />}
                 nativeButton={false}
               >

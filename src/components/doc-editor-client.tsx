@@ -499,7 +499,7 @@ export function DocEditorClient({
       toast.add({
         type: "success",
         title: "Converted to immutable PDF",
-        description: "Opening Phase 2 signing envelope…",
+        description: "Opening signing envelope…",
       });
       router.push(`/dashboard/${payload.envelopeId}`);
     } catch (error) {

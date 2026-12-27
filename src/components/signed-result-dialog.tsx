@@ -62,7 +62,7 @@ export function SignedResultDialog({
   const handleDownloadReceipt = () => {
     const receipt = {
       schema: "papertrail.receipt/v1",
-      mode: "client-only (Phase 1)",
+      mode: "client-only",
       fileName: result.fileName,
       fileSizeBytes: result.fileSize,
       pageCount: result.pageCount,
@@ -162,11 +162,11 @@ export function SignedResultDialog({
           </div>
 
           <Alert>
-            <AlertTitle>Phase 1 Client-Side Integrity</AlertTitle>
+            <AlertTitle>Local Client-Side Integrity</AlertTitle>
             <AlertDescription>
-              This file was processed locally with zero upload. Phase 2 will add
-              multi-party signing links, verified signer identities, and an
-              immutable Postgres-backed audit trail.
+              This file was signed locally with zero upload. Need shareable
+              signing links or an audit certificate? Create an envelope from the
+              Envelopes dashboard.
             </AlertDescription>
           </Alert>
         </div>

@@ -47,9 +47,9 @@ const greatVibes = Great_Vibes({
 });
 
 export const metadata: Metadata = {
-  title: "PaperTrail — Client-First PDF Sign, Stamp & Initial",
+  title: "PaperTrail — Draft, Sign & Seal Documents",
   description:
-    "Upload a PDF, place signatures, initials, stamps, and dates entirely in your browser, flatten with pdf-lib, and verify with SHA-256 checksums.",
+    "Sign PDFs locally in your browser, manage multi-party signing envelopes with live audit trails, and draft documents that convert straight to PDF.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

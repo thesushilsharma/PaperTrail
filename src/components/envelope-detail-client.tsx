@@ -335,8 +335,8 @@ export function EnvelopeDetailClient({
               </CardTitle>
             </div>
             <CardDescription>
-              Computed server-side over the raw PDF bytes stored in Neon Object
-              Storage.
+              Computed server-side over the raw PDF bytes stored privately for
+              this envelope.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">

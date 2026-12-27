@@ -80,7 +80,7 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
               PaperTrail
             </span>
           </Link>
-          <Badge variant="outline">Phase 3 · Docs</Badge>
+          <Badge variant="outline">Docs</Badge>
         </div>
 
         <div className="flex items-center gap-2">
@@ -110,9 +110,9 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
               Documents
             </h1>
             <p className="text-sm text-muted-foreground">
-              Draft agreements with margin ruler, headers/footers, comments,
-              track changes, and version snapshots—then convert straight to PDF
-              for Phase 2 signing.
+              Draft agreements with margins, headers and footers, comments,
+              redlines, and version snapshots—then convert straight to PDF for
+              signing.
             </p>
           </div>
           <div className="flex items-center gap-2">

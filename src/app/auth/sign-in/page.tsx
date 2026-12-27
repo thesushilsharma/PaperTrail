@@ -62,7 +62,7 @@ export default function SignInPage() {
             </span>
           </Link>
           <p className="text-xs tracking-wider text-muted-foreground uppercase">
-            Phase 2 · Multi-Party Signing & Audit Trail
+            Multi-Party Signing &amp; Audit Trail
           </p>
         </div>
 
@@ -136,7 +136,7 @@ export default function SignInPage() {
             href="/"
             className="text-foreground underline underline-offset-4"
           >
-            Use Phase 1 client-only signer
+            Open Quick Sign
           </Link>
         </p>
       </div>

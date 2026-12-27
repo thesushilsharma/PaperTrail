@@ -1,23 +1,17 @@
 "use client";
 
 import {
+  ArrowRightIcon,
+  FilePenLineIcon,
   FileTextIcon,
   FileUpIcon,
   LockIcon,
-  ShieldCheckIcon,
-  SparklesIcon,
+  SendIcon,
+  SignatureIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +29,7 @@ export function UploadDropzone({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = (event: React.DragEvent<HTMLElement>) => {
     event.preventDefault();
     setIsDragging(false);
     const file = event.dataTransfer.files?.[0];
@@ -43,26 +37,16 @@ export function UploadDropzone({
   };
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-      <div className="flex w-full max-w-4xl flex-col gap-10">
-        {/* Editorial Hero */}
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary">Phase 1 · Live</Badge>
-            <Badge variant="outline">Client-First PDF Signing</Badge>
-          </div>
-          <h1 className="font-heading max-w-2xl text-4xl leading-tight font-semibold tracking-tight text-foreground sm:text-5xl">
-            Sign, stamp, and seal PDFs without leaving your browser.
+    <div className="flex flex-1 flex-col items-center justify-center px-6 py-16">
+      <div className="flex w-full max-w-3xl flex-col gap-12">
+        {/* Clean Editorial Hero */}
+        <div className="flex flex-col items-center gap-3 text-center">
+          <h1 className="font-heading max-w-xl text-4xl leading-tight font-semibold tracking-tight text-foreground sm:text-5xl">
+            Draft, sign, and seal documents.
           </h1>
-          <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Render pages with{" "}
-            <code className="font-mono text-xs text-foreground">
-              pdfjs-dist
-            </code>
-            , place signatures, initials, rubber stamps, and dates, flatten
-            directly with{" "}
-            <code className="font-mono text-xs text-foreground">pdf-lib</code>,
-            and download with verifiable SHA-256 checksums.
+          <p className="max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Drop a PDF below to sign privately in your browser—or manage
+            multi-party envelopes and drafts across your workspace.
           </p>
         </div>
 
@@ -79,26 +63,27 @@ export function UploadDropzone({
           }}
           onDrop={handleDrop}
           className={cn(
-            "flex flex-col items-center gap-6 border border-dashed bg-card px-8 py-14 text-center transition-colors",
+            "flex flex-col items-center gap-6 border border-dashed bg-card px-8 py-16 text-center transition-colors",
             isDragging
               ? "border-primary bg-muted/60"
               : "border-border hover:border-foreground/40",
           )}
         >
-          <div className="flex size-14 items-center justify-center border border-border bg-muted/60 text-foreground">
+          <div className="flex size-12 items-center justify-center border border-border bg-muted/50 text-foreground">
             {isLoading ? (
               <Spinner />
             ) : (
-              <FileUpIcon className="size-6" aria-hidden="true" />
+              <FileUpIcon className="size-5" aria-hidden="true" />
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1">
             <p className="font-heading text-xl font-medium text-foreground">
-              {isLoading ? "Opening PDF locally…" : "Drop a PDF file to begin"}
+              {isLoading ? "Opening PDF…" : "Drop a PDF to sign"}
             </p>
-            <p className="text-xs tracking-wider text-muted-foreground uppercase">
-              Nothing leaves your device · Instant SHA-256 fingerprint on load
+            <p className="inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+              <LockIcon className="size-3" aria-hidden="true" />
+              Processed locally · Never uploaded · SHA-256 verified
             </p>
           </div>
 
@@ -135,79 +120,79 @@ export function UploadDropzone({
               Try Sample NDA
             </Button>
           </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-6 pt-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <LockIcon className="size-3.5" aria-hidden="true" />
-              Zero server uploads
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
-              Original + signed SHA-256
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <SparklesIcon className="size-3.5" aria-hidden="true" />
-              Flattened with pdf-lib
-            </span>
-          </div>
         </section>
 
-        <Separator />
+        {/* Quiet 3-Column Feature Navigation */}
+        <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3">
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => inputRef.current?.click()}
+            className="group flex flex-col gap-2 bg-card p-6 text-left transition-colors hover:bg-muted/40"
+          >
+            <div className="flex items-center justify-between">
+              <SignatureIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <ArrowRightIcon
+                className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </div>
+            <span className="font-heading text-base font-medium text-foreground">
+              Quick Sign
+            </span>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Place signatures, initials, stamps, and dates locally.
+            </p>
+          </button>
 
-        {/* Phase Roadmap */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="font-heading text-sm tracking-wider uppercase">
-                  Phase 1 · Active
-                </CardTitle>
-                <Badge variant="default">Client-First</Badge>
-              </div>
-              <CardDescription>
-                PDF upload, pdfjs-dist viewer, draw/type/upload signatures,
-                initials, stamps, dates, pdf-lib flatten & SHA-256 receipt.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <Link
+            href="/dashboard"
+            className="group flex flex-col gap-2 bg-card p-6 text-left transition-colors hover:bg-muted/40"
+          >
+            <div className="flex items-center justify-between">
+              <SendIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <ArrowRightIcon
+                className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </div>
+            <span className="font-heading text-base font-medium text-foreground">
+              Envelopes
+            </span>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Send signing links, track live status, and export audit
+              certificates.
+            </p>
+          </Link>
 
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="font-heading text-sm tracking-wider uppercase">
-                  Phase 2 · Planned
-                </CardTitle>
-                <Badge variant="outline">Backend</Badge>
-              </div>
-              <CardDescription>
-                Neon Postgres + Drizzle + Auth + S3 storage, shareable signing
-                links, Draft → Sent → Signed tracking, and immutable audit log.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-0 text-[11px] text-muted-foreground">
-              Data model stays ready for multi-party signer roles & audit
-              events.
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="font-heading text-sm tracking-wider uppercase">
-                  Phase 3 · Planned
-                </CardTitle>
-                <Badge variant="outline">Authoring</Badge>
-              </div>
-              <CardDescription>
-                Rich docs editor with comments, track changes, versions, margin
-                ruler, and headers/footers converting straight to Phase 2 PDFs.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-0 text-[11px] text-muted-foreground">
-              Grounded in the <code className="font-mono">.agents/docs</code>{" "}
-              prototype.
-            </CardContent>
-          </Card>
+          <Link
+            href="/docs"
+            className="group flex flex-col gap-2 bg-card p-6 text-left transition-colors hover:bg-muted/40"
+          >
+            <div className="flex items-center justify-between">
+              <FilePenLineIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <ArrowRightIcon
+                className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </div>
+            <span className="font-heading text-base font-medium text-foreground">
+              Docs
+            </span>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Draft with margins, comments, redlines, and convert straight to
+              PDF.
+            </p>
+          </Link>
         </div>
       </div>
     </div>

@@ -288,7 +288,7 @@ export function EnvelopesDashboard({
               PaperTrail
             </span>
           </Link>
-          <Badge variant="outline">Phase 2</Badge>
+          <Badge variant="outline">Envelopes</Badge>
           <Badge
             variant={status === "live" ? "secondary" : "outline"}
             className="hidden gap-1 sm:inline-flex"
@@ -342,8 +342,8 @@ export function EnvelopesDashboard({
               Envelopes
             </h1>
             <p className="text-sm text-muted-foreground">
-              Upload PDFs to Neon Object Storage, send token-based signing
-              links, and watch status & audit logs update live.
+              Upload PDFs, share signing links, and track signer status and
+              audit trails in real time.
             </p>
           </div>
           <Button type="button" onClick={() => setCreateOpen(true)}>
@@ -449,8 +449,8 @@ export function EnvelopesDashboard({
           <DialogHeader>
             <DialogTitle>New Signing Envelope</DialogTitle>
             <DialogDescription>
-              The PDF is stored privately in Neon Object Storage and hashed
-              server-side. Raw signing tokens are shown once after creation.
+              Your PDF is stored privately and hashed server-side. Raw signing
+              links are shown once after creation.
             </DialogDescription>
           </DialogHeader>
 
