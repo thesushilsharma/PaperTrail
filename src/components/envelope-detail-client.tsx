@@ -268,6 +268,23 @@ export function EnvelopeDetailClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              render={
+                // biome-ignore lint/a11y/useAnchorContent: Base UI injects Button children into render element
+                <a
+                  href={`/api/envelopes/${envelope.id}/certificate`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Download audit certificate PDF"
+                />
+              }
+              nativeButton={false}
+            >
+              <ShieldCheckIcon data-icon="inline-start" />
+              Certificate PDF
+            </Button>
             {originalUrl && (
               <Button
                 variant="outline"

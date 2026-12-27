@@ -1,0 +1,98 @@
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { auditEvents, envelopeSigners, envelopes } from "@/db/schema";
+import { auth } from "@/lib/auth/server";
+import { renderAuditCertificatePdf } from "@/lib/certificate-pdf";
+import { getRequestOrigin } from "@/lib/server-crypto";
+
+const uuidSchema = z.string().uuid();
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(request: Request, { params }: Context) {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  if (!uuidSchema.safeParse(id).success) {
+    return Response.json({ error: "Invalid envelope ID" }, { status: 400 });
+  }
+
+  const [envelope] = await db
+    .select()
+    .from(envelopes)
+    .where(and(eq(envelopes.id, id), eq(envelopes.owner_id, session.user.id)))
+    .limit(1);
+
+  if (!envelope) {
+    return Response.json({ error: "Envelope not found" }, { status: 404 });
+  }
+
+  const [signers, events] = await Promise.all([
+    db
+      .select({
+        id: envelopeSigners.id,
+        name: envelopeSigners.name,
+        email: envelopeSigners.email,
+        role: envelopeSigners.role,
+        status: envelopeSigners.status,
+        viewed_at: envelopeSigners.viewed_at,
+        signed_at: envelopeSigners.signed_at,
+      })
+      .from(envelopeSigners)
+      .where(eq(envelopeSigners.envelope_id, envelope.id))
+      .orderBy(asc(envelopeSigners.created_at)),
+    db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.envelope_id, envelope.id))
+      .orderBy(asc(auditEvents.created_at)),
+  ]);
+
+  try {
+    const origin = getRequestOrigin(request);
+    const verificationUrl = `${origin}/dashboard/${envelope.id}`;
+
+    const pdfBytes = await renderAuditCertificatePdf({
+      envelope,
+      signers,
+      auditEvents: events,
+      verificationUrl,
+    });
+
+    const safeName =
+      envelope.title.replace(/[^\w\s-]/g, "").trim() || "envelope";
+
+    return new Response(
+      new Uint8Array(
+        pdfBytes.buffer.slice(
+          pdfBytes.byteOffset,
+          pdfBytes.byteOffset + pdfBytes.byteLength,
+        ) as ArrayBuffer,
+      ),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${safeName.replace(/\s+/g, "-")}-certificate.pdf"`,
+          "X-PDF-Engine": "formepdf",
+          "Cache-Control": "no-store",
+        },
+      },
+    );
+  } catch (error) {
+    console.error("[formepdf certificate error]", error);
+    return Response.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to generate certificate PDF",
+      },
+      { status: 500 },
+    );
+  }
+}

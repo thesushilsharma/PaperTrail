@@ -20,6 +20,12 @@ importers:
       '@base-ui/react':
         specifier: ^1.10.0
         version: 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@formepdf/core':
+        specifier: ^0.34.1
+        version: 0.34.1(react@19.3.1)
+      '@formepdf/react':
+        specifier: ^0.34.1
+        version: 0.34.1(react@19.3.1)
       '@neon/auth':
         specifier: ^0.9.0
         version: 0.9.0(@opentelemetry/api@1.9.1)(@types/react@19.3.4)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(kysely@0.29.10)(nanostores@1.5.5)(next@16.5.3(@babel/core@7.29.21)(@opentelemetry/api@1.9.1)(@types/node@20.19.43)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -38,6 +44,9 @@ importers:
       '@neon/realtime-react':
         specifier: ^0.3.0
         version: 0.3.0(@neon/realtime@0.3.1(hono@4.13.28))(react@19.3.1)
+      '@takumi-rs/helpers':
+        specifier: ^2.24.1
+        version: 2.24.1(react@19.3.1)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -77,6 +86,9 @@ importers:
       shadcn:
         specifier: ^4.24.1
         version: 4.24.1
+      takumi-pdf:
+        specifier: ^0.23.1
+        version: 0.23.1(react@19.3.1)
       tw-animate-css:
         specifier: ^1.5.0
         version: 1.5.0
@@ -981,6 +993,19 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
+  '@formepdf/core@0.34.1':
+    resolution: {integrity: sha512-1JJoK506ArWOCDQzV20mJMykP74wCbJHOtOXBzSL1WnlTx+L9HFkokjmQRGH6238lre0UpWve7GGU/7s70eUhA==}
+    peerDependencies:
+      react: ^18 || ^19
+
+  '@formepdf/react@0.34.1':
+    resolution: {integrity: sha512-dpbOy2gSEvL5SgBI3eCqb6Y61ZSAronKQV9TAYUzCIQXzRP7EshMewFS0tLf3T8fLBua9FmqJ0aPS4JieDrwCg==}
+    peerDependencies:
+      react: ^18 || ^19
+
+  '@formepdf/shared@0.34.1':
+    resolution: {integrity: sha512-VxYq0JE0wXNmr/aswxw7ljFzAmqD6fvqePyRRVMCguhrCAZXByNgr3ZRDka0zZj/SX7DSZ/xIe9i9zJ8koMlYg==}
+
   '@hono/node-server@2.2.0':
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
     engines: {node: '>=22.12.0'}
@@ -1688,6 +1713,18 @@ packages:
   '@tailwindcss/turbopack@4.3.3':
     resolution: {integrity: sha512-FgL4wRgItNdXcDjcgYUSd59gNsWqNVK4GotjZimZMmt7OOIkRNqH2QEUcRXLdBDXvwTsi5rkYxDxzfrFUkmObQ==}
 
+  '@takumi-rs/helpers@2.24.1':
+    resolution: {integrity: sha512-o3hmE2x+H7xhePvxmmln7XK8X43GQnWV0YXBtp6Kz6VR/qElC1jMNWh30hNwZ809swn7geimITS30/QYGI1M1w==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      preact: ^10.0.0 || ^11.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      preact:
+        optional: true
+      react:
+        optional: true
+
   '@ts-morph/common@0.29.1':
     resolution: {integrity: sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q==}
 
@@ -2169,6 +2206,10 @@ packages:
   enquirer@2.4.1:
     resolution: {integrity: sha512-rRqJg/6gd538VHvR3PSrdRBb/1Vy2YfzHqzvbhGIQpDRKIa4FgV/54b5Q1xYSxOOwKvjXweS26E0Q+nAMwp2pQ==}
     engines: {node: '>=8.6'}
+
+  entities@6.0.1:
+    resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
+    engines: {node: '>=0.12'}
 
   env-paths@2.2.1:
     resolution: {integrity: sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A==}
@@ -2939,6 +2980,9 @@ packages:
     resolution: {integrity: sha512-TXfryirbmq34y8QBwgqCVLi+8oA3oWx2eAnSn62ITyEhEYaWRlVZ2DvMM9eZbMs/RfxPu/PK/aBLyGj4IrqMHw==}
     engines: {node: '>=18'}
 
+  parse5@7.3.0:
+    resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
+
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
     engines: {node: '>= 0.8'}
@@ -3297,6 +3341,15 @@ packages:
 
   tailwindcss@4.3.3:
     resolution: {integrity: sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==}
+
+  takumi-pdf@0.23.1:
+    resolution: {integrity: sha512-v8JhqQu10RKx2Pxdn5sxTM8RYISNgIfmqbmK1HZOT08IYTuzlx0HlFRjGkxGkUNEJcgQ4B5qUiKNesZsfBSS5g==}
+    engines: {node: '>=20.19'}
+    peerDependencies:
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   tapable@2.3.6:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
@@ -4241,6 +4294,20 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
+  '@formepdf/core@0.34.1(react@19.3.1)':
+    dependencies:
+      '@formepdf/react': 0.34.1(react@19.3.1)
+      react: 19.3.1
+
+  '@formepdf/react@0.34.1(react@19.3.1)':
+    dependencies:
+      '@formepdf/shared': 0.34.1
+      react: 19.3.1
+
+  '@formepdf/shared@0.34.1':
+    dependencies:
+      parse5: 7.3.0
+
   '@hono/node-server@2.2.0(hono@4.13.28)':
     dependencies:
       hono: 4.13.28
@@ -4817,6 +4884,10 @@ snapshots:
       '@tailwindcss/oxide': 4.3.3
       tailwindcss: 4.3.3
 
+  '@takumi-rs/helpers@2.24.1(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
+
   '@ts-morph/common@0.29.1':
     dependencies:
       minimatch: 11.0.27
@@ -5151,6 +5222,8 @@ snapshots:
     dependencies:
       ansi-colors: 4.1.3
       strip-ansi: 6.0.1
+
+  entities@6.0.1: {}
 
   env-paths@2.2.1: {}
 
@@ -5830,6 +5903,10 @@ snapshots:
 
   parse-ms@4.0.0: {}
 
+  parse5@7.3.0:
+    dependencies:
+      entities: 6.0.1
+
   parseurl@1.3.3:
     optional: true
 
@@ -6237,6 +6314,14 @@ snapshots:
   systeminformation@5.33.41: {}
 
   tailwindcss@4.3.3: {}
+
+  takumi-pdf@0.23.1(react@19.3.1):
+    dependencies:
+      '@takumi-rs/helpers': 2.24.1(react@19.3.1)
+    optionalDependencies:
+      react: 19.3.1
+    transitivePeerDependencies:
+      - preact
 
   tapable@2.3.6: {}
 

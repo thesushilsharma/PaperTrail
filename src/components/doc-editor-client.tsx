@@ -391,7 +391,30 @@ export function DocEditorClient({
     });
   };
 
-  const buildCurrentPdf = async () => {
+  const buildCurrentPdf = async (): Promise<Uint8Array> => {
+    const contentHtml = editorRef.current?.innerHTML ?? "";
+    const response = await fetch(`/api/docs/${initialDoc.id}/pdf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        pageSize,
+        marginLeft,
+        marginRight,
+        marginTop,
+        marginBottom,
+        headerText,
+        footerText,
+        contentHtml,
+        acceptTrackChanges: true,
+      }),
+    });
+
+    if (response.ok) {
+      return new Uint8Array(await response.arrayBuffer());
+    }
+
+    // Fallback to client-side pdf-lib renderer if server font fetch / WASM fails
     return convertDocToPdfBytes({
       title,
       pageSize,
@@ -401,7 +424,7 @@ export function DocEditorClient({
       marginBottomPx: marginBottom,
       headerText,
       footerText,
-      contentHtml: editorRef.current?.innerHTML ?? "",
+      contentHtml,
       acceptTrackChanges: true,
     });
   };
