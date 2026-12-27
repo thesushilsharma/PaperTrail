@@ -1,7 +1,22 @@
 "use client";
 
-import { EraserIcon, ImageUpIcon, PenToolIcon, TypeIcon } from "lucide-react";
+import {
+  EraserIcon,
+  ImageUpIcon,
+  PenToolIcon,
+  TypeIcon,
+  XIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,6 +33,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -517,6 +533,48 @@ export function SignatureDialog({
                 />
                 Remove light / white paper background
               </label>
+
+              {uploadPreview && (
+                <Attachment
+                  className="w-full"
+                  size="sm"
+                  state={isProcessingUpload ? "processing" : "done"}
+                >
+                  <AttachmentMedia variant="image">
+                    {isProcessingUpload ? (
+                      <Spinner />
+                    ) : (
+                      /* biome-ignore lint/performance/noImgElement: Client-side data URL thumbnail */
+                      <img
+                        src={uploadPreview.dataUrl}
+                        alt={uploadPreview.fileName}
+                      />
+                    )}
+                  </AttachmentMedia>
+                  <AttachmentContent>
+                    <AttachmentTitle>{uploadPreview.fileName}</AttachmentTitle>
+                    <AttachmentDescription>
+                      {isProcessingUpload
+                        ? "Processing image…"
+                        : uploadedFile
+                          ? `${(uploadedFile.size / 1024).toFixed(1)} KB · ${removeBg ? "Background removed" : "Original background"}`
+                          : "Ready to place"}
+                    </AttachmentDescription>
+                  </AttachmentContent>
+                  <AttachmentActions>
+                    <AttachmentAction
+                      disabled={isProcessingUpload}
+                      aria-label={`Remove ${uploadPreview.fileName}`}
+                      onClick={() => {
+                        setUploadPreview(null);
+                        setUploadedFile(null);
+                      }}
+                    >
+                      <XIcon />
+                    </AttachmentAction>
+                  </AttachmentActions>
+                </Attachment>
+              )}
 
               {uploadPreview ? (
                 <div className="flex h-36 items-center justify-center border border-border bg-[repeating-conic-gradient(var(--muted)_0%_25%,transparent_0%_50%)_0_0/16px_16px] p-4">

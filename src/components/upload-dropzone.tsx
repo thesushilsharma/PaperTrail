@@ -7,7 +7,7 @@ import {
   FileUpIcon,
   LockIcon,
   SendIcon,
-  SignatureIcon,
+  ShieldCheckIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -124,14 +124,12 @@ export function UploadDropzone({
 
         {/* Quiet 3-Column Feature Navigation */}
         <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3">
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => inputRef.current?.click()}
+          <Link
+            href="/verify"
             className="group flex flex-col gap-2 bg-card p-6 text-left transition-colors hover:bg-muted/40"
           >
             <div className="flex items-center justify-between">
-              <SignatureIcon
+              <ShieldCheckIcon
                 className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -141,12 +139,12 @@ export function UploadDropzone({
               />
             </div>
             <span className="font-heading text-base font-medium text-foreground">
-              Quick Sign
+              Verify
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Place signatures, initials, stamps, and dates locally.
+              Check SHA-256 digests, Ed25519 seals, and audit chain integrity.
             </p>
-          </button>
+          </Link>
 
           <Link
             href="/dashboard"

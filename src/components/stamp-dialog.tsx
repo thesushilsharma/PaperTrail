@@ -1,7 +1,16 @@
 "use client";
 
-import { ImageUpIcon, StampIcon } from "lucide-react";
+import { ImageUpIcon, StampIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -333,6 +342,37 @@ export function StampDialog({ open, onOpenChange, onSave }: StampDialogProps) {
                 />
                 Remove light / white background
               </label>
+
+              {uploadPreview && (
+                <Attachment className="w-full" size="sm" state="done">
+                  <AttachmentMedia variant="image">
+                    {/* biome-ignore lint/performance/noImgElement: Client-side data URL thumbnail */}
+                    <img
+                      src={uploadPreview.dataUrl}
+                      alt={uploadPreview.fileName}
+                    />
+                  </AttachmentMedia>
+                  <AttachmentContent>
+                    <AttachmentTitle>{uploadPreview.fileName}</AttachmentTitle>
+                    <AttachmentDescription>
+                      {uploadedFile
+                        ? `${(uploadedFile.size / 1024).toFixed(1)} KB · ${removeBg ? "Background removed" : "Original background"}`
+                        : "Ready to place"}
+                    </AttachmentDescription>
+                  </AttachmentContent>
+                  <AttachmentActions>
+                    <AttachmentAction
+                      aria-label={`Remove ${uploadPreview.fileName}`}
+                      onClick={() => {
+                        setUploadPreview(null);
+                        setUploadedFile(null);
+                      }}
+                    >
+                      <XIcon />
+                    </AttachmentAction>
+                  </AttachmentActions>
+                </Attachment>
+              )}
 
               {uploadPreview ? (
                 <div className="flex h-36 items-center justify-center border border-border bg-[repeating-conic-gradient(var(--muted)_0%_25%,transparent_0%_50%)_0_0/16px_16px] p-4">

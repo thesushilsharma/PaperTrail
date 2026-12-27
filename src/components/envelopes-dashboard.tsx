@@ -12,10 +12,20 @@ import {
   RadioIcon,
   SignatureIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -502,9 +512,32 @@ export function EnvelopesDashboard({
                   }}
                 />
                 {pdfFile && (
-                  <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                    Attached: {pdfFile.name} ({formatBytes(pdfFile.size)})
-                  </p>
+                  <Attachment
+                    className="w-full"
+                    size="sm"
+                    state={isCreating ? "uploading" : "done"}
+                  >
+                    <AttachmentMedia variant="icon">
+                      {isCreating ? <Spinner /> : <FileTextIcon />}
+                    </AttachmentMedia>
+                    <AttachmentContent>
+                      <AttachmentTitle>{pdfFile.name}</AttachmentTitle>
+                      <AttachmentDescription className="font-mono tabular-nums">
+                        {isCreating
+                          ? "Uploading & computing SHA-256…"
+                          : `PDF · ${formatBytes(pdfFile.size)}`}
+                      </AttachmentDescription>
+                    </AttachmentContent>
+                    <AttachmentActions>
+                      <AttachmentAction
+                        disabled={isCreating}
+                        aria-label={`Remove ${pdfFile.name}`}
+                        onClick={() => setPdfFile(null)}
+                      >
+                        <XIcon />
+                      </AttachmentAction>
+                    </AttachmentActions>
+                  </Attachment>
                 )}
               </Field>
             </FieldGroup>

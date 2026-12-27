@@ -5,6 +5,7 @@ import {
   CheckIcon,
   CopyIcon,
   ExternalLinkIcon,
+  FileTextIcon,
   FileUpIcon,
   KeyRoundIcon,
   LinkIcon,
@@ -14,11 +15,21 @@ import {
   ShieldCheckIcon,
   SignatureIcon,
   XCircleIcon,
+  XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -314,12 +325,51 @@ export function VerifyDocsClient() {
                 <LockIcon className="size-3" aria-hidden="true" />
                 Zero-upload check · Only the SHA-256 digest is sent
               </span>
-              {localFile && (
-                <span className="mt-1 font-mono text-[11px] text-foreground tabular-nums">
-                  Hashed: {localFile.name} ({formatBytes(localFile.size)})
-                </span>
-              )}
             </button>
+
+            {localFile && (
+              <Attachment
+                className="w-full"
+                size="sm"
+                state={
+                  isVerifying
+                    ? "processing"
+                    : errorMessage
+                      ? "error"
+                      : result
+                        ? result.found && result.authentic
+                          ? "done"
+                          : "error"
+                        : "idle"
+                }
+              >
+                <AttachmentMedia variant="icon">
+                  {isVerifying ? <Spinner /> : <FileTextIcon />}
+                </AttachmentMedia>
+                <AttachmentContent>
+                  <AttachmentTitle>{localFile.name}</AttachmentTitle>
+                  <AttachmentDescription className="font-mono tabular-nums">
+                    {isVerifying
+                      ? "Computing SHA-256 & checking record…"
+                      : `PDF · ${formatBytes(localFile.size)} · SHA-256 ${shortHash(localFile.sha256, 8, 6)}`}
+                  </AttachmentDescription>
+                </AttachmentContent>
+                <AttachmentActions>
+                  <AttachmentAction
+                    disabled={isVerifying}
+                    aria-label={`Clear ${localFile.name}`}
+                    onClick={() => {
+                      setLocalFile(null);
+                      setHashInput("");
+                      setResult(null);
+                      setErrorMessage(null);
+                    }}
+                  >
+                    <XIcon />
+                  </AttachmentAction>
+                </AttachmentActions>
+              </Attachment>
+            )}
 
             <div className="flex items-center gap-3">
               <Separator className="flex-1" />
