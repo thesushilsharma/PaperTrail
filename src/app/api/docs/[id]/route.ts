@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { docComments, docs, docVersions, PAGE_SIZES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { deletePdfObject } from "@/lib/storage";
 
 const uuidSchema = z.string().uuid();
 
@@ -106,13 +107,28 @@ export async function DELETE(_request: Request, { params }: Context) {
     return Response.json({ error: "Invalid document ID" }, { status: 400 });
   }
 
+  const versionRows = await db
+    .select({ docx_object_key: docVersions.docx_object_key })
+    .from(docVersions)
+    .where(eq(docVersions.doc_id, id));
+
   const [deleted] = await db
     .delete(docs)
     .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .returning({ id: docs.id });
+    .returning({ id: docs.id, docx_object_key: docs.docx_object_key });
 
   if (!deleted) {
     return Response.json({ error: "Document not found" }, { status: 404 });
+  }
+
+  const keysToDelete = [
+    ...(deleted.docx_object_key ? [deleted.docx_object_key] : []),
+    ...versionRows
+      .map((v) => v.docx_object_key)
+      .filter((k): k is string => Boolean(k)),
+  ];
+  if (keysToDelete.length > 0) {
+    await Promise.allSettled(keysToDelete.map((key) => deletePdfObject(key)));
   }
 
   return Response.json({ ok: true, id: deleted.id });

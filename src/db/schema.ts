@@ -116,6 +116,9 @@ export const docs = pgTable("docs", {
   header_text: text("header_text").notNull().default(""),
   footer_text: text("footer_text").notNull().default(""),
   content_html: text("content_html").notNull().default(""),
+  docx_object_key: text("docx_object_key"),
+  file_size: integer("file_size").notNull().default(0),
+  sha256: text("sha256"),
   track_changes_enabled: boolean("track_changes_enabled")
     .notNull()
     .default(false),
@@ -155,6 +158,7 @@ export const docVersions = pgTable("doc_versions", {
   label: text("label").notNull(),
   author_name: text("author_name").notNull(),
   content_html: text("content_html").notNull(),
+  docx_object_key: text("docx_object_key"),
   header_text: text("header_text").notNull().default(""),
   footer_text: text("footer_text").notNull().default(""),
   margin_left: integer("margin_left").notNull().default(72),

@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { docs, docVersions, PAGE_SIZES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
-import { DEFAULT_AGREEMENT_TEMPLATE } from "@/lib/doc-templates";
+import { generateStarterDocx } from "@/lib/docx-templates";
+import { sha256Hex } from "@/lib/server-crypto";
+import { uploadDocxObject } from "@/lib/storage";
+
+const MAX_DOCX_BYTES = 25 * 1024 * 1024; // 25 MB
 
 const createDocSchema = z.object({
   title: z.string().trim().min(1).max(160).optional(),
@@ -36,44 +41,100 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: z.infer<typeof createDocSchema>;
-  try {
-    body = createDocSchema.parse(await request.json().catch(() => ({})));
-  } catch {
-    return Response.json({ error: "Invalid request payload" }, { status: 400 });
+  const contentType = request.headers.get("content-type") ?? "";
+  let title = "Untitled Document";
+  let pageSize: (typeof PAGE_SIZES)[number] = "letter";
+  let docxBytes: Uint8Array;
+  let versionLabel = "Initial draft";
+
+  if (contentType.includes("multipart/form-data")) {
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return Response.json(
+        { error: "Expected multipart form data" },
+        { status: 400 },
+      );
+    }
+
+    const file = formData.get("file");
+    if (!(file instanceof File)) {
+      return Response.json(
+        { error: "A .docx file is required" },
+        { status: 400 },
+      );
+    }
+    if (file.size === 0 || file.size > MAX_DOCX_BYTES) {
+      return Response.json(
+        { error: "File must be between 1 byte and 25 MB" },
+        { status: 400 },
+      );
+    }
+    if (!file.name.toLowerCase().endsWith(".docx")) {
+      return Response.json(
+        { error: "Only .docx Word files are supported" },
+        { status: 400 },
+      );
+    }
+
+    const rawTitle = String(formData.get("title") ?? "").trim();
+    title = (rawTitle || file.name.replace(/\.docx$/i, "")).slice(0, 160);
+    docxBytes = new Uint8Array(await file.arrayBuffer());
+    versionLabel = `Imported ${file.name}`;
+  } else {
+    let body: z.infer<typeof createDocSchema>;
+    try {
+      body = createDocSchema.parse(await request.json().catch(() => ({})));
+    } catch {
+      return Response.json(
+        { error: "Invalid request payload" },
+        { status: 400 },
+      );
+    }
+
+    pageSize = body.pageSize ?? "letter";
+    title =
+      body.title ||
+      (body.template === "agreement"
+        ? "Master Services & NDA Agreement"
+        : "Untitled Document");
+    docxBytes = await generateStarterDocx(body.template, { title, pageSize });
+    versionLabel =
+      body.template === "agreement" ? "Agreement template" : "Blank document";
   }
 
-  const useTemplate = body.template === "agreement";
-  const title =
-    body.title ||
-    (useTemplate ? DEFAULT_AGREEMENT_TEMPLATE.title : "Untitled Document");
-  const contentHtml = useTemplate
-    ? DEFAULT_AGREEMENT_TEMPLATE.contentHtml
-    : "<h1>Untitled Document</h1><p>Start drafting here…</p>";
+  const docId = randomUUID();
+  const currentKey = `docs/${docId}/current.docx`;
+  const v1Key = `docs/${docId}/v1.docx`;
+  const hash = sha256Hex(docxBytes);
+
+  await Promise.all([
+    uploadDocxObject(currentKey, docxBytes),
+    uploadDocxObject(v1Key, docxBytes),
+  ]);
 
   const [created] = await db
     .insert(docs)
     .values({
+      id: docId,
       owner_id: session.user.id,
       title,
-      page_size: body.pageSize ?? DEFAULT_AGREEMENT_TEMPLATE.pageSize,
-      header_text: useTemplate ? DEFAULT_AGREEMENT_TEMPLATE.headerText : "",
-      footer_text: useTemplate ? DEFAULT_AGREEMENT_TEMPLATE.footerText : "",
-      content_html: contentHtml,
+      page_size: pageSize,
+      docx_object_key: currentKey,
+      file_size: docxBytes.byteLength,
+      sha256: hash,
+      content_html: "",
     })
     .returning();
 
-  // Seed v1 initial snapshot
   await db.insert(docVersions).values({
     doc_id: created.id,
     version_number: 1,
-    label: "Initial draft",
+    label: versionLabel,
     author_name: session.user.name || session.user.email || "Owner",
-    content_html: created.content_html,
-    header_text: created.header_text,
-    footer_text: created.footer_text,
-    margin_left: created.margin_left,
-    margin_right: created.margin_right,
+    content_html: "",
+    docx_object_key: v1Key,
   });
 
   return Response.json(

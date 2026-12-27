@@ -3,17 +3,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { docs, docVersions } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { sha256Hex } from "@/lib/server-crypto";
+import { downloadDocxObject, uploadDocxObject } from "@/lib/storage";
 
 const uuidSchema = z.string().uuid();
-
-const createVersionSchema = z.object({
-  label: z.string().trim().min(1).max(120).optional(),
-  content_html: z.string().max(500_000).optional(),
-  header_text: z.string().max(240).optional(),
-  footer_text: z.string().max(240).optional(),
-  margin_left: z.number().int().min(24).max(200).optional(),
-  margin_right: z.number().int().min(24).max(200).optional(),
-});
 
 const restoreVersionSchema = z.object({
   versionId: z.string().uuid(),
@@ -41,16 +34,6 @@ export async function POST(request: Request, { params }: Context) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
 
-  let body: z.infer<typeof createVersionSchema>;
-  try {
-    body = createVersionSchema.parse(await request.json().catch(() => ({})));
-  } catch {
-    return Response.json(
-      { error: "Invalid snapshot payload" },
-      { status: 400 },
-    );
-  }
-
   const [latest] = await db
     .select({ version_number: docVersions.version_number })
     .from(docVersions)
@@ -59,7 +42,43 @@ export async function POST(request: Request, { params }: Context) {
     .limit(1);
 
   const nextNum = (latest?.version_number ?? 0) + 1;
-  const label = body.label || `Snapshot v${nextNum}`;
+  let label = `Snapshot v${nextNum}`;
+  let snapshotBytes: Uint8Array | null = null;
+
+  const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.includes("multipart/form-data")) {
+    const formData = await request.formData();
+    const rawLabel = String(formData.get("label") ?? "").trim();
+    if (rawLabel) label = rawLabel.slice(0, 120);
+    const file = formData.get("file");
+    if (file instanceof File && file.size > 0) {
+      snapshotBytes = new Uint8Array(await file.arrayBuffer());
+    }
+  } else {
+    const body = (await request.json().catch(() => ({}))) as { label?: string };
+    if (body.label?.trim()) label = body.label.trim().slice(0, 120);
+  }
+
+  if (!snapshotBytes && doc.docx_object_key) {
+    snapshotBytes = await downloadDocxObject(doc.docx_object_key);
+  }
+
+  const versionKey = snapshotBytes ? `docs/${doc.id}/v${nextNum}.docx` : null;
+  if (snapshotBytes && versionKey) {
+    await uploadDocxObject(versionKey, snapshotBytes);
+    // Also sync current.docx to match latest snapshot
+    if (doc.docx_object_key) {
+      await uploadDocxObject(doc.docx_object_key, snapshotBytes);
+      await db
+        .update(docs)
+        .set({
+          file_size: snapshotBytes.byteLength,
+          sha256: sha256Hex(snapshotBytes),
+          updated_at: new Date(),
+        })
+        .where(eq(docs.id, doc.id));
+    }
+  }
 
   const [version] = await db
     .insert(docVersions)
@@ -68,11 +87,12 @@ export async function POST(request: Request, { params }: Context) {
       version_number: nextNum,
       label,
       author_name: session.user.name || session.user.email || "Author",
-      content_html: body.content_html ?? doc.content_html,
-      header_text: body.header_text ?? doc.header_text,
-      footer_text: body.footer_text ?? doc.footer_text,
-      margin_left: body.margin_left ?? doc.margin_left,
-      margin_right: body.margin_right ?? doc.margin_right,
+      content_html: doc.content_html,
+      docx_object_key: versionKey,
+      header_text: doc.header_text,
+      footer_text: doc.footer_text,
+      margin_left: doc.margin_left,
+      margin_right: doc.margin_right,
     })
     .returning();
 
@@ -100,7 +120,7 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   const [doc] = await db
-    .select({ id: docs.id })
+    .select()
     .from(docs)
     .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
     .limit(1);
@@ -120,14 +140,23 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "Version not found" }, { status: 404 });
   }
 
+  let fileSize = doc.file_size;
+  let hash = doc.sha256;
+  const currentKey = doc.docx_object_key ?? `docs/${doc.id}/current.docx`;
+
+  if (version.docx_object_key) {
+    const bytes = await downloadDocxObject(version.docx_object_key);
+    await uploadDocxObject(currentKey, bytes);
+    fileSize = bytes.byteLength;
+    hash = sha256Hex(bytes);
+  }
+
   const [updatedDoc] = await db
     .update(docs)
     .set({
-      content_html: version.content_html,
-      header_text: version.header_text,
-      footer_text: version.footer_text,
-      margin_left: version.margin_left,
-      margin_right: version.margin_right,
+      docx_object_key: currentKey,
+      file_size: fileSize,
+      sha256: hash,
       updated_at: new Date(),
     })
     .where(eq(docs.id, doc.id))

@@ -4,13 +4,14 @@ import {
   ArrowRightIcon,
   FilePlusIcon,
   FileTextIcon,
+  FileUpIcon,
   PlusIcon,
   SignatureIcon,
   Trash2Icon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,13 +25,15 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import type { DocRow } from "@/db/schema";
+import { formatBytes } from "@/lib/crypto";
 
 export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [rows, setRows] = useState(initialDocs);
-  const [isCreating, setIsCreating] = useState<"agreement" | "blank" | null>(
-    null,
-  );
+  const [isCreating, setIsCreating] = useState<
+    "agreement" | "blank" | "upload" | null
+  >(null);
 
   const handleCreate = async (template: "agreement" | "blank") => {
     setIsCreating(template);
@@ -57,6 +60,41 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
     }
   };
 
+  const handleUploadDocx = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".docx")) {
+      toast.add({
+        type: "error",
+        title: "Unsupported file type",
+        description: "Please upload a Microsoft Word (.docx) file.",
+      });
+      return;
+    }
+
+    setIsCreating("upload");
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      const res = await fetch("/api/docs", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await res.json()) as { doc?: DocRow; error?: string };
+      if (!res.ok || !payload.doc) {
+        toast.add({
+          type: "error",
+          title: "Upload failed",
+          description: payload.error,
+        });
+        return;
+      }
+      router.push(`/docs/${payload.doc.id}`);
+    } catch {
+      toast.add({ type: "error", title: "Network error" });
+    } finally {
+      setIsCreating(null);
+    }
+  };
+
   const handleDelete = async (doc: DocRow) => {
     const res = await fetch(`/api/docs/${doc.id}`, { method: "DELETE" });
     if (res.ok) {
@@ -69,6 +107,18 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
+        onChange={(e) => {
+          const selected = e.target.files?.[0];
+          if (selected) void handleUploadDocx(selected);
+          e.target.value = "";
+        }}
+      />
+
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-6">
         <div className="flex items-center gap-3">
           <Link
@@ -85,7 +135,7 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
 
         <div className="flex items-center gap-2">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             render={<Link href="/" />}
             nativeButton={false}
@@ -110,12 +160,25 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
               Documents
             </h1>
             <p className="text-sm text-muted-foreground">
-              Draft agreements with margins, headers and footers, comments,
-              redlines, and version snapshots—then convert straight to PDF for
+              Open real Word (.docx) files or start from a template. Track
+              changes, add comments, save versions, and send straight to
               signing.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isCreating !== null}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {isCreating === "upload" ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <FileUpIcon data-icon="inline-start" />
+              )}
+              Upload .docx
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -152,18 +215,28 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
               </EmptyMedia>
               <EmptyTitle>No documents yet</EmptyTitle>
               <EmptyDescription>
-                Start from our Services &amp; NDA agreement template or a blank
-                document.
+                Upload an existing Microsoft Word (.docx) contract or start from
+                our Agreement template.
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button
-                type="button"
-                onClick={() => void handleCreate("agreement")}
-              >
-                <PlusIcon data-icon="inline-start" />
-                Create Agreement Draft
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <FileUpIcon data-icon="inline-start" />
+                  Upload .docx
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void handleCreate("agreement")}
+                >
+                  <PlusIcon data-icon="inline-start" />
+                  New Agreement
+                </Button>
+              </div>
             </EmptyContent>
           </Empty>
         ) : (
@@ -181,12 +254,7 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
                     >
                       {doc.title}
                     </Link>
-                    <Badge variant="outline" className="uppercase">
-                      {doc.page_size}
-                    </Badge>
-                    {doc.track_changes_enabled && (
-                      <Badge variant="secondary">Suggesting</Badge>
-                    )}
+                    <Badge variant="outline">.docx</Badge>
                     {doc.last_envelope_id && (
                       <Link
                         href={`/dashboard/${doc.last_envelope_id}`}
@@ -197,7 +265,10 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
                     )}
                   </div>
                   <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                    Margins {doc.margin_left}px / {doc.margin_right}px · Updated{" "}
+                    {doc.file_size > 0
+                      ? `${formatBytes(doc.file_size)} · `
+                      : ""}
+                    Updated{" "}
                     {new Date(doc.updated_at)
                       .toISOString()
                       .slice(0, 16)

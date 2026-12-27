@@ -1,0 +1,130 @@
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { docs } from "@/db/schema";
+import { auth } from "@/lib/auth/server";
+import { generateStarterDocx } from "@/lib/docx-templates";
+import { sha256Hex } from "@/lib/server-crypto";
+import { DOCX_MIME, downloadDocxObject, uploadDocxObject } from "@/lib/storage";
+
+const uuidSchema = z.string().uuid();
+const MAX_DOCX_BYTES = 25 * 1024 * 1024;
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, { params }: Context) {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { id } = await params;
+  if (!uuidSchema.safeParse(id).success) {
+    return Response.json({ error: "Invalid document ID" }, { status: 400 });
+  }
+
+  const [doc] = await db
+    .select()
+    .from(docs)
+    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
+    .limit(1);
+
+  if (!doc) {
+    return Response.json({ error: "Document not found" }, { status: 404 });
+  }
+
+  let bytes: Uint8Array;
+  if (doc.docx_object_key) {
+    bytes = await downloadDocxObject(doc.docx_object_key);
+  } else {
+    // Graceful upgrade for any pre-DOCX legacy doc row
+    bytes = await generateStarterDocx("agreement", {
+      title: doc.title,
+      pageSize: doc.page_size,
+    });
+    const key = `docs/${doc.id}/current.docx`;
+    await uploadDocxObject(key, bytes);
+    await db
+      .update(docs)
+      .set({
+        docx_object_key: key,
+        file_size: bytes.byteLength,
+        sha256: sha256Hex(bytes),
+      })
+      .where(eq(docs.id, doc.id));
+  }
+
+  const safeName = doc.title.replace(/[^\w\s-]/g, "").trim() || "document";
+  const fileName = `${safeName.replace(/\s+/g, "-")}.docx`;
+
+  return new Response(
+    new Uint8Array(
+      bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ) as ArrayBuffer,
+    ),
+    {
+      status: 200,
+      headers: {
+        "Content-Type": DOCX_MIME,
+        "Content-Disposition": `inline; filename="${fileName}"`,
+        "Cache-Control": "no-store",
+      },
+    },
+  );
+}
+
+export async function PUT(request: Request, { params }: Context) {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { id } = await params;
+  if (!uuidSchema.safeParse(id).success) {
+    return Response.json({ error: "Invalid document ID" }, { status: 400 });
+  }
+
+  const [doc] = await db
+    .select()
+    .from(docs)
+    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
+    .limit(1);
+
+  if (!doc) {
+    return Response.json({ error: "Document not found" }, { status: 404 });
+  }
+
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_DOCX_BYTES) {
+    return Response.json(
+      { error: "Invalid .docx payload size" },
+      { status: 400 },
+    );
+  }
+
+  const key = doc.docx_object_key ?? `docs/${doc.id}/current.docx`;
+  const hash = sha256Hex(bytes);
+
+  await uploadDocxObject(key, bytes);
+
+  const [updated] = await db
+    .update(docs)
+    .set({
+      docx_object_key: key,
+      file_size: bytes.byteLength,
+      sha256: hash,
+      updated_at: new Date(),
+    })
+    .where(eq(docs.id, doc.id))
+    .returning();
+
+  return Response.json(
+    {
+      ok: true,
+      sha256: hash,
+      fileSize: bytes.byteLength,
+      updatedAt: updated.updated_at,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
