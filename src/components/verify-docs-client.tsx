@@ -248,6 +248,14 @@ export function VerifyDocsClient() {
           <Button
             variant="ghost"
             size="sm"
+            render={<Link href="/dashboard" />}
+            nativeButton={false}
+          >
+            Dashboard
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             render={<Link href="/" />}
             nativeButton={false}
           >
