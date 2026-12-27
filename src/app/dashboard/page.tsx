@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EnvelopesDashboard } from "@/components/envelopes-dashboard";
+import { RealtimeRoot } from "@/components/realtime-root";
 import { Spinner } from "@/components/ui/spinner";
 import { auth } from "@/lib/auth/server";
 import { ownerEnvelopesQuery, realtime } from "@/lib/realtime";
@@ -18,14 +19,16 @@ async function DashboardLoader() {
   ]);
 
   return (
-    <EnvelopesDashboard
-      key={sealedQuery.queryFingerprint}
-      userId={session.user.id}
-      userName={session.user.name ?? ""}
-      userEmail={session.user.email ?? ""}
-      initialData={initialData}
-      sealedQuery={sealedQuery}
-    />
+    <RealtimeRoot>
+      <EnvelopesDashboard
+        key={sealedQuery.queryFingerprint}
+        userId={session.user.id}
+        userName={session.user.name ?? ""}
+        userEmail={session.user.email ?? ""}
+        initialData={initialData}
+        sealedQuery={sealedQuery}
+      />
+    </RealtimeRoot>
   );
 }
 

@@ -8,7 +8,6 @@ import {
   Noto_Sans,
   Playfair_Display,
 } from "next/font/google";
-import { RealtimeRoot } from "@/components/realtime-root";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -72,9 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <TooltipProvider>
-          <RealtimeRoot>
-            <Toaster>{children}</Toaster>
-          </RealtimeRoot>
+          <Toaster>{children}</Toaster>
         </TooltipProvider>
       </body>
     </html>

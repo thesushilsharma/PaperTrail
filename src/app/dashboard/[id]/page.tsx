@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { EnvelopeDetailClient } from "@/components/envelope-detail-client";
+import { RealtimeRoot } from "@/components/realtime-root";
 import { Spinner } from "@/components/ui/spinner";
 import { db } from "@/db";
 import { envelopes } from "@/db/schema";
@@ -58,17 +59,19 @@ async function EnvelopeDetailLoader({
   ]);
 
   return (
-    <EnvelopeDetailClient
-      key={`${signersSealed.queryFingerprint}-${auditSealed.queryFingerprint}`}
-      userId={session.user.id}
-      envelope={envelope}
-      originalUrl={originalUrl}
-      signedUrl={signedUrl}
-      initialSigners={initialSigners}
-      signersSealed={signersSealed}
-      initialAudit={initialAudit}
-      auditSealed={auditSealed}
-    />
+    <RealtimeRoot>
+      <EnvelopeDetailClient
+        key={`${signersSealed.queryFingerprint}-${auditSealed.queryFingerprint}`}
+        userId={session.user.id}
+        envelope={envelope}
+        originalUrl={originalUrl}
+        signedUrl={signedUrl}
+        initialSigners={initialSigners}
+        signersSealed={signersSealed}
+        initialAudit={initialAudit}
+        auditSealed={auditSealed}
+      />
+    </RealtimeRoot>
   );
 }
 
