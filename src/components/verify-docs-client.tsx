@@ -40,7 +40,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+import { Marker, MarkerContent } from "@/components/ui/marker";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import type { SignerRole } from "@/db/schema";
@@ -371,13 +371,9 @@ export function VerifyDocsClient() {
               </Attachment>
             )}
 
-            <div className="flex items-center gap-3">
-              <Separator className="flex-1" />
-              <span className="text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">
-                Or paste SHA-256 hash
-              </span>
-              <Separator className="flex-1" />
-            </div>
+            <Marker variant="separator">
+              <MarkerContent>Or paste SHA-256 hash</MarkerContent>
+            </Marker>
 
             <form
               onSubmit={(e) => {
@@ -744,15 +740,9 @@ export function VerifyDocsClient() {
                     <h2 className="font-heading text-sm font-semibold tracking-wider uppercase">
                       Event Timeline ({result.timeline?.length ?? 0})
                     </h2>
-                    <div className="flex flex-col border border-border bg-card">
-                      {(result.timeline ?? []).map((ev, index) => (
-                        <div
-                          key={ev.id}
-                          className={cn(
-                            "flex flex-col gap-1 p-3.5",
-                            index > 0 && "border-t border-border",
-                          )}
-                        >
+                    <div className="flex flex-col divide-y divide-border border border-border bg-card">
+                      {(result.timeline ?? []).map((ev) => (
+                        <div key={ev.id} className="flex flex-col gap-1 p-3.5">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <span className="font-mono text-[10px] text-muted-foreground tabular-nums">

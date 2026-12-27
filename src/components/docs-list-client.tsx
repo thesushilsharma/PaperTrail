@@ -12,6 +12,16 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +44,8 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
   const [isCreating, setIsCreating] = useState<
     "agreement" | "blank" | "upload" | null
   >(null);
+  const [pendingDelete, setPendingDelete] = useState<DocRow | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const handleCreate = async (template: "agreement" | "blank") => {
     setIsCreating(template);
@@ -96,12 +108,18 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
   };
 
   const handleDelete = async (doc: DocRow) => {
-    const res = await fetch(`/api/docs/${doc.id}`, { method: "DELETE" });
-    if (res.ok) {
-      setRows((prev) => prev.filter((item) => item.id !== doc.id));
-      toast.add({ type: "info", title: `Deleted "${doc.title}"` });
-    } else {
-      toast.add({ type: "error", title: "Could not delete document" });
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/docs/${doc.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setRows((prev) => prev.filter((item) => item.id !== doc.id));
+        setPendingDelete(null);
+        toast.add({ type: "info", title: `Deleted "${doc.title}"` });
+      } else {
+        toast.add({ type: "error", title: "Could not delete document" });
+      }
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -300,7 +318,7 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Delete ${doc.title}`}
-                    onClick={() => void handleDelete(doc)}
+                    onClick={() => setPendingDelete(doc)}
                   >
                     <Trash2Icon />
                   </Button>
@@ -310,6 +328,39 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
           </div>
         )}
       </main>
+
+      <AlertDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Document?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes{" "}
+              <strong className="text-foreground">
+                {pendingDelete?.title}
+              </strong>{" "}
+              and its saved version snapshots. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={() => {
+                if (pendingDelete) void handleDelete(pendingDelete);
+              }}
+            >
+              {isDeleting && <Spinner data-icon="inline-start" />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

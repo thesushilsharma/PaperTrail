@@ -18,6 +18,16 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Attachment,
   AttachmentAction,
   AttachmentActions,
@@ -53,6 +63,14 @@ import {
 } from "@/components/ui/empty";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
@@ -134,6 +152,8 @@ export function EnvelopesDashboard({
     links: GeneratedLink[];
   } | null>(null);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<EnvelopeRow | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const handleSignOut = async () => {
     await authClient.signOut();
@@ -252,6 +272,7 @@ export function EnvelopesDashboard({
   };
 
   const handleDeleteEnvelope = async (envelope: EnvelopeRow) => {
+    setIsDeleting(true);
     try {
       const res = await fetch(`/api/envelopes/${envelope.id}`, {
         method: "DELETE",
@@ -260,9 +281,12 @@ export function EnvelopesDashboard({
         toast.add({ type: "error", title: "Could not delete envelope" });
         return;
       }
+      setPendingDelete(null);
       toast.add({ type: "info", title: `Deleted "${envelope.title}"` });
     } catch {
       toast.add({ type: "error", title: "Network error" });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -450,7 +474,7 @@ export function EnvelopesDashboard({
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Delete ${envelope.title}`}
-                    onClick={() => void handleDeleteEnvelope(envelope)}
+                    onClick={() => setPendingDelete(envelope)}
                   >
                     <Trash2Icon />
                   </Button>
@@ -595,25 +619,34 @@ export function EnvelopesDashboard({
                         )
                       }
                     />
-                    <select
-                      aria-label={`Signer ${index + 1} role`}
+                    <Select
                       value={signer.role}
-                      onChange={(e) =>
+                      onValueChange={(value) => {
+                        if (!value) return;
                         setSigners((prev) =>
                           prev.map((item) =>
                             item.id === signer.id
-                              ? { ...item, role: e.target.value as SignerRole }
+                              ? { ...item, role: value as SignerRole }
                               : item,
                           ),
-                        )
-                      }
-                      className="h-10 border border-input bg-background px-2.5 text-xs uppercase"
+                        );
+                      }}
                     >
-                      <option value="signer">Signer</option>
-                      <option value="reviewer">Reviewer</option>
-                      <option value="editor">Editor</option>
-                      <option value="viewer">Viewer</option>
-                    </select>
+                      <SelectTrigger
+                        aria-label={`Signer ${index + 1} role`}
+                        className="w-28"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value="signer">Signer</SelectItem>
+                          <SelectItem value="reviewer">Reviewer</SelectItem>
+                          <SelectItem value="editor">Editor</SelectItem>
+                          <SelectItem value="viewer">Viewer</SelectItem>
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
                     <Button
                       type="button"
                       variant="ghost"
@@ -744,6 +777,41 @@ export function EnvelopesDashboard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation */}
+      <AlertDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Envelope?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently deletes{" "}
+              <strong className="text-foreground">
+                {pendingDelete?.title}
+              </strong>
+              , its signing links, stored PDFs, and audit trail events. This
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={() => {
+                if (pendingDelete) void handleDeleteEnvelope(pendingDelete);
+              }}
+            >
+              {isDeleting && <Spinner data-icon="inline-start" />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

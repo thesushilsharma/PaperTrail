@@ -40,6 +40,14 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
@@ -609,12 +617,9 @@ export function EnvelopeDetailClient({
               </span>
             </div>
 
-            <div className="flex flex-col border border-border bg-card">
-              {auditEvents.map((ev, index) => (
-                <div
-                  key={ev.id}
-                  className={`flex flex-col gap-1 p-4 ${index > 0 ? "border-t border-border" : ""}`}
-                >
+            <div className="flex flex-col divide-y divide-border border border-border bg-card">
+              {auditEvents.map((ev) => (
+                <div key={ev.id} className="flex flex-col gap-1 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
@@ -716,17 +721,24 @@ export function EnvelopeDetailClient({
               </Field>
               <Field>
                 <FieldLabel htmlFor="add-role">Role</FieldLabel>
-                <select
-                  id="add-role"
+                <Select
                   value={role}
-                  onChange={(e) => setRole(e.target.value as SignerRole)}
-                  className="h-10 border border-input bg-background px-3 text-xs uppercase"
+                  onValueChange={(value) => {
+                    if (value) setRole(value as SignerRole);
+                  }}
                 >
-                  <option value="signer">Signer</option>
-                  <option value="reviewer">Reviewer</option>
-                  <option value="editor">Editor</option>
-                  <option value="viewer">Viewer</option>
-                </select>
+                  <SelectTrigger id="add-role" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="signer">Signer</SelectItem>
+                      <SelectItem value="reviewer">Reviewer</SelectItem>
+                      <SelectItem value="editor">Editor</SelectItem>
+                      <SelectItem value="viewer">Viewer</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </Field>
             </FieldGroup>
             <DialogFooter>

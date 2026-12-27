@@ -16,16 +16,25 @@ import { exportPdf } from "open-docx-editor/pdf";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import type { DocRow, DocVersionRow } from "@/db/schema";
@@ -450,18 +459,18 @@ export function DocEditorClient({
         />
       </div>
 
-      {/* Version History Dialog */}
-      <Dialog open={versionsOpen} onOpenChange={setVersionsOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Version History</DialogTitle>
-            <DialogDescription>
+      {/* Version History Side Sheet */}
+      <Sheet open={versionsOpen} onOpenChange={setVersionsOpen}>
+        <SheetContent side="right" className="flex flex-col sm:max-w-md">
+          <SheetHeader className="border-b border-border p-6">
+            <SheetTitle>Version History</SheetTitle>
+            <SheetDescription>
               Each snapshot stores a complete copy of the .docx file in your
               private storage. Restore any version at any time.
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 p-6">
             <div className="flex items-center gap-2">
               <Input
                 value={snapshotLabel}
@@ -476,50 +485,51 @@ export function DocEditorClient({
                 onClick={() => void handleCreateSnapshot()}
               >
                 {isSnapshotting && <Spinner data-icon="inline-start" />}
-                Save Snapshot
+                Snapshot
               </Button>
             </div>
 
-            <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
-              {versions.map((v) => (
-                <div
-                  key={v.id}
-                  className="flex items-center justify-between gap-3 border border-border p-3 text-xs"
-                >
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <div className="flex items-center gap-2">
-                      <Badge
+            <ScrollArea className="min-h-0 flex-1">
+              <ItemGroup className="gap-2 pr-2">
+                {versions.map((v) => (
+                  <Item key={v.id} variant="outline" size="sm">
+                    <ItemContent className="min-w-0">
+                      <ItemTitle className="w-full normal-case">
+                        <Badge
+                          variant="outline"
+                          className="font-mono text-[10px]"
+                        >
+                          v{v.version_number}
+                        </Badge>
+                        <span className="truncate">{v.label}</span>
+                      </ItemTitle>
+                      <ItemDescription className="font-mono text-[10px] tabular-nums">
+                        {v.author_name} ·{" "}
+                        {new Date(v.created_at)
+                          .toISOString()
+                          .slice(0, 16)
+                          .replace("T", " ")}{" "}
+                        UTC
+                      </ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <Button
+                        type="button"
+                        size="xs"
                         variant="outline"
-                        className="font-mono text-[10px]"
+                        disabled={!v.docx_object_key}
+                        onClick={() => void handleRestoreSnapshot(v)}
                       >
-                        v{v.version_number}
-                      </Badge>
-                      <span className="truncate font-medium">{v.label}</span>
-                    </div>
-                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-                      {v.author_name} ·{" "}
-                      {new Date(v.created_at)
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")}{" "}
-                      UTC
-                    </span>
-                  </div>
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    disabled={!v.docx_object_key}
-                    onClick={() => void handleRestoreSnapshot(v)}
-                  >
-                    Restore
-                  </Button>
-                </div>
-              ))}
-            </div>
+                        Restore
+                      </Button>
+                    </ItemActions>
+                  </Item>
+                ))}
+              </ItemGroup>
+            </ScrollArea>
           </div>
 
-          <DialogFooter>
+          <SheetFooter className="border-t border-border p-4">
             <Button
               type="button"
               variant="outline"
@@ -527,9 +537,9 @@ export function DocEditorClient({
             >
               Close
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

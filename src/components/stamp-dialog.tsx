@@ -12,6 +12,7 @@ import {
   AttachmentTitle,
 } from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -285,15 +286,21 @@ export function StampDialog({ open, onOpenChange, onSave }: StampDialogProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
+                <Field orientation="horizontal" className="w-auto">
+                  <Checkbox
+                    id="stamp-include-date"
                     checked={includeDate}
-                    onChange={(e) => setIncludeDate(e.target.checked)}
-                    className="size-3.5 accent-primary"
+                    onCheckedChange={(checked) =>
+                      setIncludeDate(Boolean(checked))
+                    }
                   />
-                  Include date line
-                </label>
+                  <FieldLabel
+                    htmlFor="stamp-include-date"
+                    className="font-normal text-muted-foreground"
+                  >
+                    Include date line
+                  </FieldLabel>
+                </Field>
                 {includeDate && (
                   <Input
                     aria-label="Stamp date"
@@ -327,21 +334,25 @@ export function StampDialog({ open, onOpenChange, onSave }: StampDialogProps) {
                 </FieldDescription>
               </Field>
 
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="stamp-remove-bg"
                   checked={removeBg}
-                  onChange={(e) => {
-                    const next = e.target.checked;
+                  onCheckedChange={(checked) => {
+                    const next = Boolean(checked);
                     setRemoveBg(next);
                     if (uploadedFile) {
                       void handleUploadChange(uploadedFile, next);
                     }
                   }}
-                  className="size-3.5 accent-primary"
                 />
-                Remove light / white background
-              </label>
+                <FieldLabel
+                  htmlFor="stamp-remove-bg"
+                  className="font-normal text-muted-foreground"
+                >
+                  Remove light / white background
+                </FieldLabel>
+              </Field>
 
               {uploadPreview && (
                 <Attachment className="w-full" size="sm" state="done">

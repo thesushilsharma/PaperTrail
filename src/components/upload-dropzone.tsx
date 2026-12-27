@@ -126,7 +126,7 @@ export function UploadDropzone({
         <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3">
           <Link
             href="/verify"
-            className="group flex flex-col gap-2 bg-card p-6 text-left transition-colors hover:bg-muted/40"
+            className="group flex flex-col gap-2 bg-card p-6 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
           >
             <div className="flex items-center justify-between">
               <ShieldCheckIcon
@@ -134,7 +134,7 @@ export function UploadDropzone({
                 aria-hidden="true"
               />
               <ArrowRightIcon
-                className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                className="size-3.5 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </div>
@@ -148,7 +148,7 @@ export function UploadDropzone({
 
           <Link
             href="/dashboard"
-            className="group flex flex-col gap-2 bg-card p-6 text-left transition-colors hover:bg-muted/40"
+            className="group flex flex-col gap-2 bg-card p-6 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
           >
             <div className="flex items-center justify-between">
               <SendIcon
@@ -156,7 +156,7 @@ export function UploadDropzone({
                 aria-hidden="true"
               />
               <ArrowRightIcon
-                className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                className="size-3.5 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </div>
@@ -171,7 +171,7 @@ export function UploadDropzone({
 
           <Link
             href="/docs"
-            className="group flex flex-col gap-2 bg-card p-6 text-left transition-colors hover:bg-muted/40"
+            className="group flex flex-col gap-2 bg-card p-6 text-left transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
           >
             <div className="flex items-center justify-between">
               <FilePenLineIcon
@@ -179,7 +179,7 @@ export function UploadDropzone({
                 aria-hidden="true"
               />
               <ArrowRightIcon
-                className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                className="size-3.5 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </div>

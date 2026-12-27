@@ -18,6 +18,7 @@ import {
   AttachmentTitle,
 } from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -518,21 +519,25 @@ export function SignatureDialog({
                 </FieldDescription>
               </Field>
 
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="sig-remove-bg"
                   checked={removeBg}
-                  onChange={(e) => {
-                    const next = e.target.checked;
+                  onCheckedChange={(checked) => {
+                    const next = Boolean(checked);
                     setRemoveBg(next);
                     if (uploadedFile) {
                       void handleUploadChange(uploadedFile, next);
                     }
                   }}
-                  className="size-3.5 accent-primary"
                 />
-                Remove light / white paper background
-              </label>
+                <FieldLabel
+                  htmlFor="sig-remove-bg"
+                  className="font-normal text-muted-foreground"
+                >
+                  Remove light / white paper background
+                </FieldLabel>
+              </Field>
 
               {uploadPreview && (
                 <Attachment

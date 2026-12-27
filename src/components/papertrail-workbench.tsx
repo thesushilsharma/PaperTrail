@@ -27,10 +27,20 @@ import { SignedResultDialog } from "@/components/signed-result-dialog";
 import { StampDialog } from "@/components/stamp-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item";
+import { Kbd } from "@/components/ui/kbd";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Tooltip,
   TooltipContent,
@@ -815,28 +825,36 @@ export function PaperTrailWorkbench() {
                           }
                           className="h-9 text-xs"
                         />
-                        <div className="flex items-center gap-1.5">
+                        <ToggleGroup
+                          value={
+                            selectedField.color ? [selectedField.color] : []
+                          }
+                          onValueChange={(values) => {
+                            const next = values[0];
+                            if (next) {
+                              handleUpdateField(selectedField.id, {
+                                color: next,
+                              });
+                            }
+                          }}
+                          spacing={1}
+                        >
                           {["#1a1a1a", "#1e3a8a", "#991b1b", "#14532d"].map(
                             (hex) => (
-                              <button
+                              <ToggleGroupItem
                                 key={hex}
-                                type="button"
+                                value={hex}
                                 aria-label={`Text color ${hex}`}
-                                onClick={() =>
-                                  handleUpdateField(selectedField.id, {
-                                    color: hex,
-                                  })
-                                }
-                                className={cn(
-                                  "size-6 border border-border",
-                                  selectedField.color === hex &&
-                                    "ring-2 ring-primary ring-offset-1",
-                                )}
-                                style={{ backgroundColor: hex }}
-                              />
+                                className="size-8 p-0"
+                              >
+                                <span
+                                  className="size-4 border border-black/15"
+                                  style={{ backgroundColor: hex }}
+                                />
+                              </ToggleGroupItem>
                             ),
                           )}
-                        </div>
+                        </ToggleGroup>
                       </section>
                       <Separator />
                     </>
@@ -859,20 +877,22 @@ export function PaperTrailWorkbench() {
                       across pages.
                     </p>
                   ) : (
-                    <div className="flex flex-col gap-2">
+                    <ItemGroup className="gap-2">
                       {assets.map((asset) => {
                         const isArmed =
                           pendingPlacement &&
                           "asset" in pendingPlacement &&
                           pendingPlacement.asset.id === asset.id;
                         return (
-                          <div
+                          <Item
                             key={asset.id}
+                            variant="outline"
+                            size="xs"
                             className={cn(
-                              "flex items-center gap-2 border bg-background p-2 transition-colors",
+                              "flex-nowrap bg-background transition-[border-color,background-color] duration-150 ease-[var(--ease-out)]",
                               isArmed
                                 ? "border-primary ring-1 ring-primary/30"
-                                : "border-border hover:border-foreground/40",
+                                : "hover:border-foreground/40",
                             )}
                           >
                             <button
@@ -893,28 +913,30 @@ export function PaperTrailWorkbench() {
                                   className="max-h-full max-w-full object-contain"
                                 />
                               </div>
-                              <div className="flex min-w-0 flex-col">
-                                <span className="truncate text-xs font-medium text-foreground">
+                              <ItemContent className="min-w-0">
+                                <ItemTitle className="w-full truncate normal-case">
                                   {asset.label}
-                                </span>
-                                <span className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                                </ItemTitle>
+                                <ItemDescription className="text-[10px] tracking-wider uppercase">
                                   {isArmed ? "Click page…" : asset.kind}
-                                </span>
-                              </div>
+                                </ItemDescription>
+                              </ItemContent>
                             </button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={`Remove ${asset.label}`}
-                              onClick={() => handleRemoveAsset(asset.id)}
-                            >
-                              <Trash2Icon />
-                            </Button>
-                          </div>
+                            <ItemActions>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Remove ${asset.label}`}
+                                onClick={() => handleRemoveAsset(asset.id)}
+                              >
+                                <Trash2Icon />
+                              </Button>
+                            </ItemActions>
+                          </Item>
                         );
                       })}
-                    </div>
+                    </ItemGroup>
                   )}
                 </section>
 
@@ -948,17 +970,19 @@ export function PaperTrailWorkbench() {
                       on the PDF.
                     </p>
                   ) : (
-                    <div className="flex flex-col gap-1.5">
+                    <ItemGroup className="gap-1.5">
                       {fields.map((field) => {
                         const isSelected = field.id === selectedFieldId;
                         return (
-                          <div
+                          <Item
                             key={field.id}
+                            variant={isSelected ? "muted" : "outline"}
+                            size="xs"
                             className={cn(
-                              "flex items-center gap-2 border px-2.5 py-2 text-xs transition-colors",
+                              "flex-nowrap transition-[border-color,background-color] duration-150 ease-[var(--ease-out)]",
                               isSelected
-                                ? "border-primary bg-muted/60"
-                                : "border-border bg-background hover:border-foreground/30",
+                                ? "border-primary"
+                                : "bg-background hover:border-foreground/30",
                             )}
                           >
                             <button
@@ -967,30 +991,35 @@ export function PaperTrailWorkbench() {
                                 setSelectedFieldId(field.id);
                                 scrollToPage(field.pageNumber);
                               }}
-                              className="flex min-w-0 flex-1 flex-col text-left"
+                              className="flex min-w-0 flex-1 text-left"
                             >
-                              <span className="truncate font-medium text-foreground">
-                                {field.kind === "text" || field.kind === "date"
-                                  ? field.text || field.label
-                                  : field.label}
-                              </span>
-                              <span className="font-mono text-[10px] text-muted-foreground uppercase tabular-nums">
-                                {field.kind} · Page {field.pageNumber}
-                              </span>
+                              <ItemContent className="min-w-0">
+                                <ItemTitle className="w-full truncate normal-case">
+                                  {field.kind === "text" ||
+                                  field.kind === "date"
+                                    ? field.text || field.label
+                                    : field.label}
+                                </ItemTitle>
+                                <ItemDescription className="font-mono text-[10px] uppercase tabular-nums">
+                                  {field.kind} · Page {field.pageNumber}
+                                </ItemDescription>
+                              </ItemContent>
                             </button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={`Delete ${field.label}`}
-                              onClick={() => handleDeleteField(field.id)}
-                            >
-                              <Trash2Icon />
-                            </Button>
-                          </div>
+                            <ItemActions>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Delete ${field.label}`}
+                                onClick={() => handleDeleteField(field.id)}
+                              >
+                                <Trash2Icon />
+                              </Button>
+                            </ItemActions>
+                          </Item>
                         );
                       })}
-                    </div>
+                    </ItemGroup>
                   )}
                 </section>
 
@@ -1034,10 +1063,15 @@ export function PaperTrailWorkbench() {
             </ScrollArea>
 
             {/* Footer Shortcuts Hint */}
-            <div className="shrink-0 border-t border-border bg-muted/40 px-4 py-2 text-[10px] tracking-wide text-muted-foreground">
-              <kbd className="font-mono text-foreground">Arrows</kbd> nudge ·{" "}
-              <kbd className="font-mono text-foreground">Del</kbd> remove ·{" "}
-              <kbd className="font-mono text-foreground">Esc</kbd> cancel
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-border bg-muted/40 px-4 py-2 text-[10px] tracking-wide text-muted-foreground">
+              <Kbd>Arrows</Kbd>
+              <span>nudge</span>
+              <span>·</span>
+              <Kbd>Del</Kbd>
+              <span>remove</span>
+              <span>·</span>
+              <Kbd>Esc</Kbd>
+              <span>cancel</span>
             </div>
           </aside>
         </div>
