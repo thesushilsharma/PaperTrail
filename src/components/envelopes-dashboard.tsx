@@ -358,6 +358,14 @@ export function EnvelopesDashboard({
           <Button
             variant="ghost"
             size="sm"
+            render={<Link href="/audit" />}
+            nativeButton={false}
+          >
+            Audit Log
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             render={<Link href="/verify" />}
             nativeButton={false}
           >

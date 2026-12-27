@@ -7,6 +7,7 @@ import { auth } from "@/lib/auth/server";
 import { generateStarterDocx } from "@/lib/docx-templates";
 import { sha256Hex } from "@/lib/server-crypto";
 import { uploadDocxObject } from "@/lib/storage";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const MAX_DOCX_BYTES = 25 * 1024 * 1024; // 25 MB
 
@@ -46,8 +47,10 @@ export async function POST(request: Request) {
   let pageSize: (typeof PAGE_SIZES)[number] = "letter";
   let docxBytes: Uint8Array;
   let versionLabel = "Initial draft";
+  let isUpload = false;
 
   if (contentType.includes("multipart/form-data")) {
+    isUpload = true;
     let formData: FormData;
     try {
       formData = await request.formData();
@@ -135,6 +138,22 @@ export async function POST(request: Request) {
     author_name: session.user.name || session.user.email || "Owner",
     content_html: "",
     docx_object_key: v1Key,
+  });
+
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: created.id,
+    resourceTitle: created.title,
+    action: isUpload ? "doc_uploaded" : "doc_created",
+    outcome: "allowed",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Owner",
+    actorEmail: session.user.email || "",
+    sha256After: hash,
+    request,
+    metadata: { fileSize: docxBytes.byteLength, label: versionLabel },
   });
 
   return Response.json(

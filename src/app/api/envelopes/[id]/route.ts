@@ -5,6 +5,7 @@ import { auditEvents, envelopeSigners, envelopes } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { verifyAuditChain, verifyEnvelopeSeal } from "@/lib/crypto-seal";
 import { deletePdfObject, getPdfPresignedUrl } from "@/lib/storage";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 
@@ -85,7 +86,7 @@ export async function GET(_request: Request, { params }: Context) {
   );
 }
 
-export async function DELETE(_request: Request, { params }: Context) {
+export async function DELETE(request: Request, { params }: Context) {
   const { data: session } = await auth.getSession();
   if (!session?.user) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -104,6 +105,22 @@ export async function DELETE(_request: Request, { params }: Context) {
   if (!deleted) {
     return Response.json({ error: "Envelope not found" }, { status: 404 });
   }
+
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "envelope",
+    resourceType: "envelope",
+    resourceId: deleted.id,
+    resourceTitle: deleted.title,
+    action: "envelope_deleted",
+    outcome: "allowed",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Owner",
+    actorEmail: session.user.email || "",
+    sha256Before: deleted.signed_sha256 ?? deleted.original_sha256,
+    request,
+    metadata: { fileName: deleted.file_name, status: deleted.status },
+  });
 
   // Best-effort cleanup of stored PDFs
   await Promise.allSettled([

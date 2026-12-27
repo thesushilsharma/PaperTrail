@@ -20,8 +20,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { formatBytes } from "@/lib/crypto";
+import { generateLocalCertificatePdf } from "@/lib/local-certificate";
 import { triggerBlobDownload } from "@/lib/pdf-export";
 import type { SignedExportResult } from "@/lib/types";
 
@@ -35,6 +37,7 @@ export function SignedResultDialog({
   onClose,
 }: SignedResultDialogProps) {
   const [copiedKey, setCopiedKey] = useState<"orig" | "signed" | null>(null);
+  const [isGeneratingCert, setIsGeneratingCert] = useState(false);
 
   if (!result) return null;
 
@@ -78,6 +81,28 @@ export function SignedResultDialog({
       receiptName,
       "application/json",
     );
+  };
+
+  const handleDownloadCertificate = async () => {
+    setIsGeneratingCert(true);
+    try {
+      const certBytes = await generateLocalCertificatePdf(result);
+      const certName = `${result.fileName.replace(/\.pdf$/i, "")}-certificate.pdf`;
+      triggerBlobDownload(certBytes, certName, "application/pdf");
+      toast.add({
+        type: "success",
+        title: "Local certificate PDF downloaded",
+      });
+    } catch (error) {
+      toast.add({
+        type: "error",
+        title: "Could not generate certificate",
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setIsGeneratingCert(false);
+    }
   };
 
   return (
@@ -179,6 +204,19 @@ export function SignedResultDialog({
           >
             <FileJsonIcon data-icon="inline-start" />
             Receipt (.json)
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isGeneratingCert}
+            onClick={() => void handleDownloadCertificate()}
+          >
+            {isGeneratingCert ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <ShieldCheckIcon data-icon="inline-start" />
+            )}
+            Certificate PDF
           </Button>
           <Button type="button" onClick={handleDownloadPdf}>
             <DownloadIcon data-icon="inline-start" />

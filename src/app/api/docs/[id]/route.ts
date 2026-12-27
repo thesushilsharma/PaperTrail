@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { docComments, docs, docVersions, PAGE_SIZES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { deletePdfObject } from "@/lib/storage";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 
@@ -78,6 +79,16 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "Invalid update payload" }, { status: 400 });
   }
 
+  const [existing] = await db
+    .select({ title: docs.title, sha256: docs.sha256 })
+    .from(docs)
+    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
+    .limit(1);
+
+  if (!existing) {
+    return Response.json({ error: "Document not found" }, { status: 404 });
+  }
+
   const [updated] = await db
     .update(docs)
     .set({
@@ -87,9 +98,24 @@ export async function PATCH(request: Request, { params }: Context) {
     .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
     .returning();
 
-  if (!updated) {
-    return Response.json({ error: "Document not found" }, { status: 404 });
-  }
+  const renamed = body.title !== undefined && body.title !== existing.title;
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: updated.id,
+    resourceTitle: updated.title,
+    action: renamed ? "doc_renamed" : "doc_updated",
+    outcome: "edited",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Owner",
+    actorEmail: session.user.email || "",
+    sha256After: updated.sha256,
+    request,
+    metadata: renamed
+      ? { previousTitle: existing.title, nextTitle: updated.title }
+      : { updatedFields: Object.keys(body) },
+  });
 
   return Response.json(
     { doc: updated },
@@ -97,7 +123,7 @@ export async function PATCH(request: Request, { params }: Context) {
   );
 }
 
-export async function DELETE(_request: Request, { params }: Context) {
+export async function DELETE(request: Request, { params }: Context) {
   const { data: session } = await auth.getSession();
   if (!session?.user) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -115,11 +141,32 @@ export async function DELETE(_request: Request, { params }: Context) {
   const [deleted] = await db
     .delete(docs)
     .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
-    .returning({ id: docs.id, docx_object_key: docs.docx_object_key });
+    .returning({
+      id: docs.id,
+      title: docs.title,
+      sha256: docs.sha256,
+      docx_object_key: docs.docx_object_key,
+    });
 
   if (!deleted) {
     return Response.json({ error: "Document not found" }, { status: 404 });
   }
+
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: deleted.id,
+    resourceTitle: deleted.title,
+    action: "doc_deleted",
+    outcome: "allowed",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Owner",
+    actorEmail: session.user.email || "",
+    sha256Before: deleted.sha256,
+    request,
+    metadata: { versionCount: versionRows.length },
+  });
 
   const keysToDelete = [
     ...(deleted.docx_object_key ? [deleted.docx_object_key] : []),

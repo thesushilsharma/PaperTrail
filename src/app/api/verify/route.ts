@@ -8,6 +8,10 @@ import {
   verifyEnvelopeSeal,
 } from "@/lib/crypto-seal";
 import { sha256Hex } from "@/lib/server-crypto";
+import {
+  SYSTEM_AUDIT_OWNER,
+  safeLogWorkspaceAudit,
+} from "@/lib/workspace-audit";
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const sha256Schema = z
@@ -55,6 +59,16 @@ export async function POST(request: Request) {
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!isValidPdfMagicBytes(bytes)) {
+      await safeLogWorkspaceAudit({
+        ownerId: SYSTEM_AUDIT_OWNER,
+        category: "security",
+        resourceType: "verify",
+        action: "invalid_file_rejected",
+        outcome: "denied",
+        actorName: "Public Verifier",
+        request,
+        metadata: { fileName: file.name, surface: "verify" },
+      });
       return Response.json(
         { error: "File is not a valid PDF (missing %PDF- header)" },
         { status: 400 },
@@ -97,6 +111,17 @@ export async function POST(request: Request) {
     .limit(1);
 
   if (!envelope) {
+    await safeLogWorkspaceAudit({
+      ownerId: SYSTEM_AUDIT_OWNER,
+      category: "security",
+      resourceType: "verify",
+      action: "verify_checked_unknown",
+      outcome: "unknown",
+      actorName: "Public Verifier",
+      sha256After: hash,
+      request,
+      metadata: { inputMode },
+    });
     return Response.json(
       {
         found: false,
@@ -152,6 +177,20 @@ export async function POST(request: Request) {
 
   const authentic =
     chain.valid && (!seal.sealed || (seal.valid && manifestMatchesDocument));
+
+  await safeLogWorkspaceAudit({
+    ownerId: envelope.owner_id,
+    category: "security",
+    resourceType: "envelope",
+    resourceId: envelope.id,
+    resourceTitle: envelope.title,
+    action: authentic ? "verify_checked_authentic" : "verify_checked_unknown",
+    outcome: authentic ? "authentic" : "denied",
+    actorName: "Public Verifier",
+    sha256After: hash,
+    request,
+    metadata: { inputMode, matchType, chainValid: chain.valid },
+  });
 
   return Response.json(
     {

@@ -13,6 +13,7 @@ import {
   sha256Hex,
 } from "@/lib/server-crypto";
 import { uploadPdfObject } from "@/lib/storage";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -126,6 +127,19 @@ export async function POST(request: Request) {
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isValidPdfMagicBytes(bytes)) {
+    await safeLogWorkspaceAudit({
+      ownerId: session.user.id,
+      category: "security",
+      resourceType: "envelope",
+      resourceTitle: title,
+      action: "invalid_file_rejected",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "Owner",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { fileName: file.name, reason: "Missing %PDF- magic bytes" },
+    });
     return Response.json(
       { error: "Uploaded file failed PDF magic-byte validation (%PDF-)" },
       { status: 400 },
@@ -239,6 +253,22 @@ export async function POST(request: Request) {
       pageCount,
     },
   });
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "envelope",
+    resourceType: "envelope",
+    resourceId: envelopeId,
+    resourceTitle: title,
+    action: "envelope_created",
+    outcome: "allowed",
+    actorId: session.user.id,
+    actorName: ownerName,
+    actorEmail: ownerEmail,
+    sha256After: originalSha256,
+    ipAddress,
+    userAgent,
+    metadata: { fileName: file.name, fileSize: bytes.byteLength, pageCount },
+  });
 
   if (parsedSigners.length > 0) {
     await appendAuditEvent({
@@ -248,6 +278,26 @@ export async function POST(request: Request) {
       actorEmail: ownerEmail,
       action: "sent",
       pdfSha256: originalSha256,
+      ipAddress,
+      userAgent,
+      metadata: {
+        recipientCount: parsedSigners.length,
+        recipients: parsedSigners.map((s) => s.email),
+        expiresAt: expiresAt.toISOString(),
+      },
+    });
+    await safeLogWorkspaceAudit({
+      ownerId: session.user.id,
+      category: "envelope",
+      resourceType: "envelope",
+      resourceId: envelopeId,
+      resourceTitle: title,
+      action: "envelope_sent",
+      outcome: "allowed",
+      actorId: session.user.id,
+      actorName: ownerName,
+      actorEmail: ownerEmail,
+      sha256After: originalSha256,
       ipAddress,
       userAgent,
       metadata: {

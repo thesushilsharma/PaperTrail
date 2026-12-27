@@ -208,3 +208,80 @@ export const docVersions = pgTable("doc_versions", {
 export type DocRow = typeof docs.$inferSelect;
 export type DocCommentRow = typeof docComments.$inferSelect;
 export type DocVersionRow = typeof docVersions.$inferSelect;
+
+export const WORKSPACE_AUDIT_CATEGORIES = [
+  "envelope",
+  "doc",
+  "security",
+] as const;
+export type WorkspaceAuditCategory =
+  (typeof WORKSPACE_AUDIT_CATEGORIES)[number];
+
+export const WORKSPACE_AUDIT_ACTIONS = [
+  // Envelope / PDF Signing
+  "envelope_created",
+  "envelope_sent",
+  "envelope_viewed",
+  "envelope_reopened",
+  "downloaded_original",
+  "downloaded_signed",
+  "downloaded_certificate",
+  "signed",
+  "approved",
+  "completed",
+  "sealed",
+  "link_rotated",
+  "envelope_deleted",
+  // Docs / Word Collaboration
+  "doc_created",
+  "doc_uploaded",
+  "doc_opened",
+  "doc_session_closed",
+  "doc_edited_saved",
+  "doc_renamed",
+  "doc_updated",
+  "doc_version_saved",
+  "doc_version_restored",
+  "doc_exported_docx",
+  "doc_exported_pdf",
+  "doc_converted_to_envelope",
+  "doc_comment_added",
+  "doc_comment_resolved",
+  "doc_comment_deleted",
+  "doc_deleted",
+  // Security / Access / Verification
+  "access_denied_rbac",
+  "link_expired",
+  "link_invalid",
+  "invalid_file_rejected",
+  "verify_checked_authentic",
+  "verify_checked_unknown",
+] as const;
+export type WorkspaceAuditAction = (typeof WORKSPACE_AUDIT_ACTIONS)[number];
+
+export const workspaceAuditEvents = pgTable("workspace_audit_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  owner_id: text("owner_id").notNull(),
+  category: text("category").$type<WorkspaceAuditCategory>().notNull(),
+  resource_type: text("resource_type").notNull(),
+  resource_id: text("resource_id"),
+  resource_title: text("resource_title"),
+  action: text("action").$type<WorkspaceAuditAction>().notNull(),
+  outcome: text("outcome"),
+  actor_id: text("actor_id"),
+  actor_name: text("actor_name").notNull(),
+  actor_email: text("actor_email").notNull().default(""),
+  sha256_before: text("sha256_before"),
+  sha256_after: text("sha256_after"),
+  ip_address: text("ip_address"),
+  user_agent: text("user_agent"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  sequence_number: integer("sequence_number").notNull().default(1),
+  prev_hash: text("prev_hash").notNull(),
+  entry_hash: text("entry_hash").notNull(),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export type WorkspaceAuditEventRow = typeof workspaceAuditEvents.$inferSelect;

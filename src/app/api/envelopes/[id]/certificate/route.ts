@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth/server";
 import { renderAuditCertificatePdf } from "@/lib/certificate-pdf";
 import { verifyAuditChain, verifyEnvelopeSeal } from "@/lib/crypto-seal";
 import { getRequestOrigin } from "@/lib/server-crypto";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 
@@ -75,6 +76,22 @@ export async function GET(request: Request, { params }: Context) {
 
     const safeName =
       envelope.title.replace(/[^\w\s-]/g, "").trim() || "envelope";
+
+    await safeLogWorkspaceAudit({
+      ownerId: session.user.id,
+      category: "envelope",
+      resourceType: "envelope",
+      resourceId: envelope.id,
+      resourceTitle: envelope.title,
+      action: "downloaded_certificate",
+      outcome: "allowed",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "Owner",
+      actorEmail: session.user.email || "",
+      sha256After: verifyHash,
+      request,
+      metadata: { engine: "formepdf" },
+    });
 
     return new Response(
       new Uint8Array(

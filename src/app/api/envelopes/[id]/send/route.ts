@@ -10,6 +10,7 @@ import {
   getRequestClientInfo,
   getRequestOrigin,
 } from "@/lib/server-crypto";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 
@@ -105,6 +106,22 @@ export async function POST(request: Request, { params }: Context) {
         expiresAt: expiresAt.toISOString(),
       },
     });
+    await safeLogWorkspaceAudit({
+      ownerId: session.user.id,
+      category: "envelope",
+      resourceType: "envelope",
+      resourceId: envelope.id,
+      resourceTitle: envelope.title,
+      action: "link_rotated",
+      outcome: "allowed",
+      actorId: session.user.id,
+      actorName: ownerName,
+      actorEmail: ownerEmail,
+      sha256After: envelope.signed_sha256 ?? envelope.original_sha256,
+      ipAddress,
+      userAgent,
+      metadata: { signerId: updated.id, signerEmail: updated.email },
+    });
 
     return Response.json(
       {
@@ -172,6 +189,26 @@ export async function POST(request: Request, { params }: Context) {
       signerEmail: createdSigner.email,
       role: createdSigner.role,
       expiresAt: expiresAt.toISOString(),
+    },
+  });
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "envelope",
+    resourceType: "envelope",
+    resourceId: envelope.id,
+    resourceTitle: envelope.title,
+    action: "envelope_sent",
+    outcome: "allowed",
+    actorId: session.user.id,
+    actorName: ownerName,
+    actorEmail: ownerEmail,
+    sha256After: envelope.signed_sha256 ?? envelope.original_sha256,
+    ipAddress,
+    userAgent,
+    metadata: {
+      signerId: createdSigner.id,
+      signerEmail: createdSigner.email,
+      role: createdSigner.role,
     },
   });
 

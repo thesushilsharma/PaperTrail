@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth/server";
 import { appendAuditEvent, isValidPdfMagicBytes } from "@/lib/crypto-seal";
 import { getRequestClientInfo, sha256Hex } from "@/lib/server-crypto";
 import { uploadPdfObject } from "@/lib/storage";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
@@ -62,6 +63,20 @@ export async function POST(request: Request, { params }: Context) {
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isValidPdfMagicBytes(bytes)) {
+    await safeLogWorkspaceAudit({
+      ownerId: session.user.id,
+      category: "security",
+      resourceType: "doc",
+      resourceId: doc.id,
+      resourceTitle: doc.title,
+      action: "invalid_file_rejected",
+      outcome: "denied",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "Owner",
+      actorEmail: session.user.email || "",
+      request,
+      metadata: { reason: "Missing %PDF- header during doc convert" },
+    });
     return Response.json({ error: "Invalid PDF header" }, { status: 400 });
   }
   let pageCount = 1;
@@ -115,6 +130,39 @@ export async function POST(request: Request, { params }: Context) {
       pageCount,
       fileSize: bytes.byteLength,
     },
+  });
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: doc.id,
+    resourceTitle: doc.title,
+    action: "doc_converted_to_envelope",
+    outcome: "allowed",
+    actorId: session.user.id,
+    actorName: ownerName,
+    actorEmail: ownerEmail,
+    sha256Before: doc.sha256,
+    sha256After: originalSha256,
+    ipAddress,
+    userAgent,
+    metadata: { envelopeId, pageCount, fileSize: bytes.byteLength },
+  });
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "envelope",
+    resourceType: "envelope",
+    resourceId: envelopeId,
+    resourceTitle: doc.title,
+    action: "envelope_created",
+    outcome: "allowed",
+    actorId: session.user.id,
+    actorName: ownerName,
+    actorEmail: ownerEmail,
+    sha256After: originalSha256,
+    ipAddress,
+    userAgent,
+    metadata: { sourceDocId: doc.id, pageCount, fileSize: bytes.byteLength },
   });
 
   await db

@@ -73,6 +73,49 @@ export function DocEditorClient({
   const titleRef = useRef(title);
   titleRef.current = title;
 
+  const sessionStartRef = useRef<number>(0);
+  const hasEditedRef = useRef(false);
+  const saveCountRef = useRef(0);
+  const beaconSentRef = useRef(false);
+
+  const emitSessionClosed = useCallback(() => {
+    if (beaconSentRef.current || sessionStartRef.current === 0) return;
+    beaconSentRef.current = true;
+    const durationSec = Math.max(
+      0,
+      Math.round((Date.now() - sessionStartRef.current) / 1000),
+    );
+    const payload = JSON.stringify({
+      event: "doc_session_closed",
+      outcome: hasEditedRef.current ? "edited" : "view_only",
+      durationSec,
+      saveCount: saveCountRef.current,
+    });
+    const url = `/api/docs/${initialDoc.id}/event`;
+    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+      const blob = new Blob([payload], { type: "application/json" });
+      navigator.sendBeacon(url, blob);
+    } else {
+      void fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    }
+  }, [initialDoc.id]);
+
+  useEffect(() => {
+    sessionStartRef.current = Date.now();
+    beaconSentRef.current = false;
+    const onPageHide = () => emitSessionClosed();
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      emitSessionClosed();
+    };
+  }, [emitSessionClosed]);
+
   const saveDocxBytesToServer = useCallback(
     async (bytes: Uint8Array) => {
       setIsSaving(true);
@@ -92,6 +135,8 @@ export function DocEditorClient({
           throw new Error(`Could not save document: ${msg}`);
         }
         setIsDirty(false);
+        saveCountRef.current += 1;
+        hasEditedRef.current = true;
         toast.add({ type: "success", title: "Saved .docx" });
       } finally {
         setIsSaving(false);
@@ -112,7 +157,10 @@ export function DocEditorClient({
       zoom: "fitWidth",
       pdf: exportPdf,
       onChange: () => {
-        if (!cancelled) setIsDirty(true);
+        if (!cancelled) {
+          hasEditedRef.current = true;
+          setIsDirty(true);
+        }
       },
       onSaveFile: async (bytes) => {
         await saveDocxBytesToServer(bytes);
@@ -195,6 +243,11 @@ export function DocEditorClient({
     const editor = editorRef.current;
     if (!editor) return;
     editor.download(toDocxFileName(title));
+    void fetch(`/api/docs/${initialDoc.id}/event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "doc_exported_docx" }),
+    }).catch(() => {});
   };
 
   const handleDownloadPdf = async () => {
@@ -204,6 +257,11 @@ export function DocEditorClient({
     try {
       const pdfName = toDocxFileName(title).replace(/\.docx$/i, ".pdf");
       await editor.downloadPdf(pdfName);
+      void fetch(`/api/docs/${initialDoc.id}/event`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event: "doc_exported_pdf" }),
+      }).catch(() => {});
       toast.add({ type: "success", title: "PDF exported" });
     } catch (err) {
       toast.add({

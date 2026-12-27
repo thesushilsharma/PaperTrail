@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { docs, PAGE_SIZES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { renderDocWithTakumi } from "@/lib/takumi-doc-pdf";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 
@@ -69,6 +70,22 @@ export async function POST(request: Request, { params }: Context) {
 
     const safeName =
       (body.title ?? doc.title).replace(/[^\w\s-]/g, "").trim() || "document";
+
+    await safeLogWorkspaceAudit({
+      ownerId: session.user.id,
+      category: "doc",
+      resourceType: "doc",
+      resourceId: doc.id,
+      resourceTitle: doc.title,
+      action: "doc_exported_pdf",
+      outcome: "view_only",
+      actorId: session.user.id,
+      actorName: session.user.name || session.user.email || "Owner",
+      actorEmail: session.user.email || "",
+      sha256After: doc.sha256,
+      request,
+      metadata: { engine: "takumi-pdf" },
+    });
 
     return new Response(
       new Uint8Array(

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { docComments, docs } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 
@@ -63,6 +64,20 @@ export async function POST(request: Request, { params }: Context) {
     })
     .returning();
 
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: id,
+    action: "doc_comment_added",
+    outcome: "edited",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Author",
+    actorEmail: session.user.email || "",
+    request,
+    metadata: { commentId: comment.id, hasQuote: Boolean(body.quote) },
+  });
+
   return Response.json(
     { comment },
     { status: 201, headers: { "Cache-Control": "no-store" } },
@@ -99,6 +114,20 @@ export async function PATCH(request: Request, { params }: Context) {
     return Response.json({ error: "Comment not found" }, { status: 404 });
   }
 
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: id,
+    action: "doc_comment_resolved",
+    outcome: "edited",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Author",
+    actorEmail: session.user.email || "",
+    request,
+    metadata: { commentId: comment.id, resolved: body.resolved },
+  });
+
   return Response.json(
     { comment },
     { headers: { "Cache-Control": "no-store" } },
@@ -128,6 +157,20 @@ export async function DELETE(request: Request, { params }: Context) {
   await db
     .delete(docComments)
     .where(and(eq(docComments.id, body.commentId), eq(docComments.doc_id, id)));
+
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: id,
+    action: "doc_comment_deleted",
+    outcome: "edited",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Author",
+    actorEmail: session.user.email || "",
+    request,
+    metadata: { commentId: body.commentId },
+  });
 
   return Response.json({ ok: true });
 }

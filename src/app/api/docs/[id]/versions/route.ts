@@ -5,6 +5,7 @@ import { docs, docVersions } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { sha256Hex } from "@/lib/server-crypto";
 import { downloadDocxObject, uploadDocxObject } from "@/lib/storage";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 
@@ -96,6 +97,23 @@ export async function POST(request: Request, { params }: Context) {
     })
     .returning();
 
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: doc.id,
+    resourceTitle: doc.title,
+    action: "doc_version_saved",
+    outcome: "edited",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Author",
+    actorEmail: session.user.email || "",
+    sha256Before: doc.sha256,
+    sha256After: snapshotBytes ? sha256Hex(snapshotBytes) : doc.sha256,
+    request,
+    metadata: { versionNumber: nextNum, label },
+  });
+
   return Response.json(
     { version },
     { status: 201, headers: { "Cache-Control": "no-store" } },
@@ -161,6 +179,26 @@ export async function PATCH(request: Request, { params }: Context) {
     })
     .where(eq(docs.id, doc.id))
     .returning();
+
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: doc.id,
+    resourceTitle: doc.title,
+    action: "doc_version_restored",
+    outcome: "edited",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Author",
+    actorEmail: session.user.email || "",
+    sha256Before: doc.sha256,
+    sha256After: hash,
+    request,
+    metadata: {
+      restoredVersionNumber: version.version_number,
+      label: version.label,
+    },
+  });
 
   return Response.json(
     { doc: updatedDoc },

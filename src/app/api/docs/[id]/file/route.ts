@@ -6,13 +6,14 @@ import { auth } from "@/lib/auth/server";
 import { generateStarterDocx } from "@/lib/docx-templates";
 import { sha256Hex } from "@/lib/server-crypto";
 import { DOCX_MIME, downloadDocxObject, uploadDocxObject } from "@/lib/storage";
+import { safeLogWorkspaceAudit } from "@/lib/workspace-audit";
 
 const uuidSchema = z.string().uuid();
 const MAX_DOCX_BYTES = 25 * 1024 * 1024;
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   const { data: session } = await auth.getSession();
   if (!session?.user) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -55,6 +56,22 @@ export async function GET(_request: Request, { params }: Context) {
 
   const safeName = doc.title.replace(/[^\w\s-]/g, "").trim() || "document";
   const fileName = `${safeName.replace(/\s+/g, "-")}.docx`;
+
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: doc.id,
+    resourceTitle: doc.title,
+    action: "doc_opened",
+    outcome: "view_only",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Owner",
+    actorEmail: session.user.email || "",
+    sha256After: doc.sha256 ?? sha256Hex(bytes),
+    request,
+    metadata: { fileSize: bytes.byteLength },
+  });
 
   return new Response(
     new Uint8Array(
@@ -117,6 +134,27 @@ export async function PUT(request: Request, { params }: Context) {
     })
     .where(eq(docs.id, doc.id))
     .returning();
+
+  await safeLogWorkspaceAudit({
+    ownerId: session.user.id,
+    category: "doc",
+    resourceType: "doc",
+    resourceId: doc.id,
+    resourceTitle: doc.title,
+    action: "doc_edited_saved",
+    outcome: "edited",
+    actorId: session.user.id,
+    actorName: session.user.name || session.user.email || "Owner",
+    actorEmail: session.user.email || "",
+    sha256Before: doc.sha256,
+    sha256After: hash,
+    request,
+    metadata: {
+      previousBytes: doc.file_size,
+      nextBytes: bytes.byteLength,
+      byteDelta: bytes.byteLength - doc.file_size,
+    },
+  });
 
   return Response.json(
     {
