@@ -1,4 +1,5 @@
 import {
+  boolean,
   integer,
   jsonb,
   pgTable,
@@ -93,3 +94,76 @@ export const auditEvents = pgTable("audit_events", {
 export type EnvelopeRow = typeof envelopes.$inferSelect;
 export type EnvelopeSignerRow = typeof envelopeSigners.$inferSelect;
 export type AuditEventRow = typeof auditEvents.$inferSelect;
+
+export const PAGE_SIZES = ["letter", "a4"] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+
+/**
+ * Phase 3 — Collaborative Docs & PDF Conversion
+ * Documents author rich content with margin ruler settings, headers/footers,
+ * comments, track changes, and version snapshots, then convert directly into
+ * Phase 2 signing envelopes.
+ */
+export const docs = pgTable("docs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  owner_id: text("owner_id").notNull(),
+  title: text("title").notNull(),
+  page_size: text("page_size").$type<PageSize>().notNull().default("letter"),
+  margin_left: integer("margin_left").notNull().default(72),
+  margin_right: integer("margin_right").notNull().default(72),
+  margin_top: integer("margin_top").notNull().default(64),
+  margin_bottom: integer("margin_bottom").notNull().default(64),
+  header_text: text("header_text").notNull().default(""),
+  footer_text: text("footer_text").notNull().default(""),
+  content_html: text("content_html").notNull().default(""),
+  track_changes_enabled: boolean("track_changes_enabled")
+    .notNull()
+    .default(false),
+  last_envelope_id: uuid("last_envelope_id").references(() => envelopes.id, {
+    onDelete: "set null",
+  }),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updated_at: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const docComments = pgTable("doc_comments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  doc_id: uuid("doc_id")
+    .notNull()
+    .references(() => docs.id, { onDelete: "cascade" }),
+  author_id: text("author_id").notNull(),
+  author_name: text("author_name").notNull(),
+  author_email: text("author_email").notNull(),
+  quote: text("quote").notNull().default(""),
+  body: text("body").notNull(),
+  resolved: boolean("resolved").notNull().default(false),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const docVersions = pgTable("doc_versions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  doc_id: uuid("doc_id")
+    .notNull()
+    .references(() => docs.id, { onDelete: "cascade" }),
+  version_number: integer("version_number").notNull(),
+  label: text("label").notNull(),
+  author_name: text("author_name").notNull(),
+  content_html: text("content_html").notNull(),
+  header_text: text("header_text").notNull().default(""),
+  footer_text: text("footer_text").notNull().default(""),
+  margin_left: integer("margin_left").notNull().default(72),
+  margin_right: integer("margin_right").notNull().default(72),
+  created_at: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export type DocRow = typeof docs.$inferSelect;
+export type DocCommentRow = typeof docComments.$inferSelect;
+export type DocVersionRow = typeof docVersions.$inferSelect;

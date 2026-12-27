@@ -309,6 +309,14 @@ export function EnvelopesDashboard({
           <Button
             variant="outline"
             size="sm"
+            render={<Link href="/docs" />}
+            nativeButton={false}
+          >
+            Docs
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             render={<Link href="/" />}
             nativeButton={false}
           >

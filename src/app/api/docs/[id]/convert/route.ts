@@ -1,0 +1,129 @@
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { PDFDocument } from "pdf-lib";
+import { z } from "zod";
+import { db } from "@/db";
+import { auditEvents, docs, envelopes } from "@/db/schema";
+import { auth } from "@/lib/auth/server";
+import { getRequestClientInfo, sha256Hex } from "@/lib/server-crypto";
+import { uploadPdfObject } from "@/lib/storage";
+
+const uuidSchema = z.string().uuid();
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
+
+type Context = { params: Promise<{ id: string }> };
+
+/**
+ * Hands a converted PDF from Phase 3 Docs straight into a Phase 2 signing envelope:
+ * uploads to Neon Object Storage, computes server-side SHA-256, creates the envelope
+ * and initial immutable audit event, and links docs.last_envelope_id.
+ */
+export async function POST(request: Request, { params }: Context) {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const { id } = await params;
+  if (!uuidSchema.safeParse(id).success) {
+    return Response.json({ error: "Invalid document ID" }, { status: 400 });
+  }
+
+  const [doc] = await db
+    .select()
+    .from(docs)
+    .where(and(eq(docs.id, id), eq(docs.owner_id, session.user.id)))
+    .limit(1);
+
+  if (!doc) {
+    return Response.json({ error: "Document not found" }, { status: 404 });
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return Response.json(
+      { error: "Expected multipart form data" },
+      { status: 400 },
+    );
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return Response.json(
+      { error: "Converted PDF file required" },
+      { status: 400 },
+    );
+  }
+  if (file.size === 0 || file.size > MAX_PDF_BYTES) {
+    return Response.json({ error: "Invalid PDF size" }, { status: 400 });
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let pageCount = 1;
+  try {
+    const pdf = await PDFDocument.load(bytes);
+    pageCount = pdf.getPageCount();
+  } catch {
+    return Response.json({ error: "Invalid PDF payload" }, { status: 400 });
+  }
+
+  const envelopeId = randomUUID();
+  const originalSha256 = sha256Hex(bytes);
+  const safeName = doc.title.replace(/[^\w\s-]/g, "").trim() || "document";
+  const fileName = `${safeName.replace(/\s+/g, "-")}.pdf`;
+  const objectKey = `envelopes/${envelopeId}/original.pdf`;
+
+  await uploadPdfObject(objectKey, bytes);
+
+  const { ipAddress, userAgent } = getRequestClientInfo(request);
+  const ownerName = session.user.name || session.user.email || "Owner";
+  const ownerEmail = session.user.email || "";
+
+  const [envelope] = await db
+    .insert(envelopes)
+    .values({
+      id: envelopeId,
+      owner_id: session.user.id,
+      owner_email: ownerEmail,
+      title: doc.title,
+      file_name: fileName,
+      original_object_key: objectKey,
+      original_sha256: originalSha256,
+      file_size: bytes.byteLength,
+      page_count: pageCount,
+      status: "draft",
+    })
+    .returning();
+
+  await db.insert(auditEvents).values({
+    envelope_id: envelopeId,
+    actor_id: session.user.id,
+    actor_name: ownerName,
+    actor_email: ownerEmail,
+    action: "created",
+    pdf_sha256: originalSha256,
+    ip_address: ipAddress,
+    user_agent: userAgent,
+    metadata: {
+      source: "papertrail-docs",
+      sourceDocId: doc.id,
+      pageCount,
+      fileSize: bytes.byteLength,
+    },
+  });
+
+  await db
+    .update(docs)
+    .set({ last_envelope_id: envelopeId, updated_at: new Date() })
+    .where(eq(docs.id, doc.id));
+
+  return Response.json(
+    {
+      envelopeId: envelope.id,
+      originalSha256,
+      pageCount,
+    },
+    { status: 201, headers: { "Cache-Control": "no-store" } },
+  );
+}
