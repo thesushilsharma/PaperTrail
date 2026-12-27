@@ -53,6 +53,7 @@ export function ownerSignersQuery(userId: string, envelopeId: string) {
       email: envelopeSigners.email,
       role: envelopeSigners.role,
       status: envelopeSigners.status,
+      expires_at: envelopeSigners.expires_at,
       viewed_at: envelopeSigners.viewed_at,
       signed_at: envelopeSigners.signed_at,
       created_at: envelopeSigners.created_at,

@@ -307,6 +307,14 @@ export function EnvelopesDashboard({
             {userName || userEmail}
           </span>
           <Button
+            variant="ghost"
+            size="sm"
+            render={<Link href="/verify" />}
+            nativeButton={false}
+          >
+            Verify
+          </Button>
+          <Button
             variant="outline"
             size="sm"
             render={<Link href="/docs" />}
@@ -570,6 +578,7 @@ export function EnvelopesDashboard({
                     >
                       <option value="signer">Signer</option>
                       <option value="reviewer">Reviewer</option>
+                      <option value="editor">Editor</option>
                       <option value="viewer">Viewer</option>
                     </select>
                     <Button

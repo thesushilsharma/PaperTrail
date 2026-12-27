@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { db } from "@/db";
 import { envelopes } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { verifyAuditChain, verifyEnvelopeSeal } from "@/lib/crypto-seal";
 import { ownerAuditQuery, ownerSignersQuery, realtime } from "@/lib/realtime";
 import { getPdfPresignedUrl } from "@/lib/storage";
 
@@ -52,11 +53,18 @@ async function EnvelopeDetailLoader({
     realtime.seal({ query: sQuery }),
     aQuery,
     realtime.seal({ query: aQuery }),
-    getPdfPresignedUrl(envelope.original_object_key, 3600).catch(() => null),
+    getPdfPresignedUrl(envelope.original_object_key, 900).catch(() => null),
     envelope.signed_object_key
-      ? getPdfPresignedUrl(envelope.signed_object_key, 3600).catch(() => null)
+      ? getPdfPresignedUrl(envelope.signed_object_key, 900).catch(() => null)
       : Promise.resolve(null),
   ]);
+
+  const chainVerification = verifyAuditChain(initialAudit);
+  const sealVerification = verifyEnvelopeSeal({
+    manifest: envelope.seal_manifest ?? null,
+    signature: envelope.seal_signature ?? null,
+    publicKeySpkiB64: envelope.seal_public_key ?? null,
+  });
 
   return (
     <RealtimeRoot>
@@ -70,6 +78,8 @@ async function EnvelopeDetailLoader({
         signersSealed={signersSealed}
         initialAudit={initialAudit}
         auditSealed={auditSealed}
+        initialChainVerification={chainVerification}
+        initialSealVerification={sealVerification}
       />
     </RealtimeRoot>
   );

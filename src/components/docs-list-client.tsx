@@ -137,6 +137,14 @@ export function DocsListClient({ initialDocs }: { initialDocs: DocRow[] }) {
           <Button
             variant="ghost"
             size="sm"
+            render={<Link href="/verify" />}
+            nativeButton={false}
+          >
+            Verify
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             render={<Link href="/" />}
             nativeButton={false}
           >

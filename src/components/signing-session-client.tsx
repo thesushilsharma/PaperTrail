@@ -12,6 +12,7 @@ import {
   Trash2Icon,
   TypeIcon,
 } from "lucide-react";
+import Link from "next/link";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useState } from "react";
 import { PdfPageCanvas } from "@/components/pdf-page-canvas";
@@ -31,9 +32,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
+import type { SignerRole } from "@/db/schema";
 import { computeSha256, shortHash } from "@/lib/crypto";
 import { flattenAndExportPdf, triggerBlobDownload } from "@/lib/pdf-export";
 import { openPdfDocument } from "@/lib/pdf-viewer";
+import { canSubmitSigningAction, RBAC_ROLES } from "@/lib/rbac";
 import type {
   FieldKind,
   LoadedDocument,
@@ -46,9 +49,10 @@ interface SignSessionPayload {
     id: string;
     name: string;
     email: string;
-    role: "signer" | "reviewer" | "viewer";
+    role: SignerRole;
     status: "pending" | "viewed" | "signed";
     signedAt: string | null;
+    expiresAt?: string | null;
   };
   envelope: {
     id: string;
@@ -360,18 +364,46 @@ export function SigningSessionClient({ token }: { token: string }) {
               </AlertDescription>
             </Alert>
             {completed && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  onClick={() =>
+                    triggerBlobDownload(
+                      completed.signedBytes,
+                      completed.fileName,
+                      "application/pdf",
+                    )
+                  }
+                >
+                  <DownloadIcon data-icon="inline-start" />
+                  Download Your Copy
+                </Button>
+                <Button
+                  variant="outline"
+                  render={
+                    <Link
+                      href={`/verify?sha256=${encodeURIComponent(completed.signedSha256)}`}
+                    />
+                  }
+                  nativeButton={false}
+                >
+                  <ShieldCheckIcon data-icon="inline-start" />
+                  Verify Document
+                </Button>
+              </div>
+            )}
+            {!completed && (
               <Button
-                type="button"
-                onClick={() =>
-                  triggerBlobDownload(
-                    completed.signedBytes,
-                    completed.fileName,
-                    "application/pdf",
-                  )
+                variant="outline"
+                render={
+                  <Link
+                    href={`/verify?sha256=${encodeURIComponent(meta.envelope.latestSha256)}`}
+                  />
                 }
+                nativeButton={false}
               >
-                <DownloadIcon data-icon="inline-start" />
-                Download Your Copy
+                <ShieldCheckIcon data-icon="inline-start" />
+                Verify Document
               </Button>
             )}
           </CardContent>
@@ -406,7 +438,9 @@ export function SigningSessionClient({ token }: { token: string }) {
           type="button"
           size="sm"
           disabled={
-            isSubmitting || meta.signer.role === "viewer" || fields.length === 0
+            isSubmitting ||
+            !canSubmitSigningAction(meta.signer.role) ||
+            fields.length === 0
           }
           onClick={() => void handleSubmit()}
         >
@@ -415,7 +449,9 @@ export function SigningSessionClient({ token }: { token: string }) {
           ) : (
             <SendIcon data-icon="inline-start" />
           )}
-          Sign & Submit
+          {meta.signer.role === "reviewer"
+            ? "Approve & Submit"
+            : "Sign & Submit"}
         </Button>
       </header>
 
@@ -586,12 +622,33 @@ export function SigningSessionClient({ token }: { token: string }) {
               <Separator />
 
               <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Role:{" "}
+                <strong className="text-foreground">
+                  {RBAC_ROLES[meta.signer.role]?.label ?? meta.signer.role}
+                </strong>{" "}
+                — {RBAC_ROLES[meta.signer.role]?.description}
+                {meta.signer.expiresAt && (
+                  <>
+                    {" "}
+                    Link expires{" "}
+                    <span className="font-mono">
+                      {new Date(meta.signer.expiresAt)
+                        .toISOString()
+                        .slice(0, 10)}
+                    </span>
+                    .
+                  </>
+                )}
+              </p>
+
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
                 Requested by{" "}
                 <strong className="text-foreground">
                   {meta.envelope.ownerEmail}
                 </strong>
                 . Submitting records your action, IP address, timestamp, and the
-                flattened PDF&apos;s SHA-256 checksum.
+                flattened PDF&apos;s SHA-256 checksum on the hash-chained audit
+                trail.
               </p>
             </div>
           </ScrollArea>

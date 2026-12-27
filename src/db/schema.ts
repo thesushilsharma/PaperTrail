@@ -11,7 +11,13 @@ import {
 export const ENVELOPE_STATUSES = ["draft", "sent", "completed"] as const;
 export type EnvelopeStatus = (typeof ENVELOPE_STATUSES)[number];
 
-export const SIGNER_ROLES = ["signer", "reviewer", "viewer"] as const;
+export const SIGNER_ROLES = [
+  "owner",
+  "editor",
+  "reviewer",
+  "signer",
+  "viewer",
+] as const;
 export type SignerRole = (typeof SIGNER_ROLES)[number];
 
 export const SIGNER_STATUSES = ["pending", "viewed", "signed"] as const;
@@ -22,11 +28,32 @@ export const AUDIT_ACTIONS = [
   "sent",
   "viewed",
   "signed",
+  "sealed",
   "completed",
   "downloaded",
   "link_rotated",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export interface SealManifest {
+  version: "papertrail.seal/v1";
+  algorithm: "Ed25519";
+  keyId: string;
+  envelopeId: string;
+  title: string;
+  originalSha256: string;
+  signedSha256: string | null;
+  auditChainTipHash: string;
+  auditEventCount: number;
+  sealedAt: string;
+  signers: Array<{
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+    signedAt: string | null;
+  }>;
+}
 
 /**
  * All column keys use snake_case so @neon/realtime-drizzle can serialize
@@ -47,6 +74,12 @@ export const envelopes = pgTable("envelopes", {
   file_size: integer("file_size").notNull(),
   page_count: integer("page_count").notNull(),
   status: text("status").$type<EnvelopeStatus>().notNull().default("draft"),
+  seal_key_id: text("seal_key_id"),
+  seal_algorithm: text("seal_algorithm"),
+  seal_signature: text("seal_signature"),
+  seal_public_key: text("seal_public_key"),
+  seal_manifest: jsonb("seal_manifest").$type<SealManifest>(),
+  sealed_at: timestamp("sealed_at", { withTimezone: true }),
   created_at: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -66,6 +99,7 @@ export const envelopeSigners = pgTable("envelope_signers", {
   role: text("role").$type<SignerRole>().notNull().default("signer"),
   token_hash: text("token_hash").notNull().unique(),
   status: text("status").$type<SignerStatus>().notNull().default("pending"),
+  expires_at: timestamp("expires_at", { withTimezone: true }),
   viewed_at: timestamp("viewed_at", { withTimezone: true }),
   signed_at: timestamp("signed_at", { withTimezone: true }),
   created_at: timestamp("created_at", { withTimezone: true })
@@ -86,6 +120,9 @@ export const auditEvents = pgTable("audit_events", {
   ip_address: text("ip_address"),
   user_agent: text("user_agent"),
   metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  sequence_number: integer("sequence_number").notNull().default(1),
+  prev_hash: text("prev_hash"),
+  entry_hash: text("entry_hash"),
   created_at: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

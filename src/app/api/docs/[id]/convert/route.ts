@@ -3,8 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { db } from "@/db";
-import { auditEvents, docs, envelopes } from "@/db/schema";
+import { docs, envelopes } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { appendAuditEvent, isValidPdfMagicBytes } from "@/lib/crypto-seal";
 import { getRequestClientInfo, sha256Hex } from "@/lib/server-crypto";
 import { uploadPdfObject } from "@/lib/storage";
 
@@ -60,6 +61,9 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isValidPdfMagicBytes(bytes)) {
+    return Response.json({ error: "Invalid PDF header" }, { status: 400 });
+  }
   let pageCount = 1;
   try {
     const pdf = await PDFDocument.load(bytes);
@@ -96,15 +100,15 @@ export async function POST(request: Request, { params }: Context) {
     })
     .returning();
 
-  await db.insert(auditEvents).values({
-    envelope_id: envelopeId,
-    actor_id: session.user.id,
-    actor_name: ownerName,
-    actor_email: ownerEmail,
+  await appendAuditEvent({
+    envelopeId,
+    actorId: session.user.id,
+    actorName: ownerName,
+    actorEmail: ownerEmail,
     action: "created",
-    pdf_sha256: originalSha256,
-    ip_address: ipAddress,
-    user_agent: userAgent,
+    pdfSha256: originalSha256,
+    ipAddress,
+    userAgent,
     metadata: {
       source: "papertrail-docs",
       sourceDocId: doc.id,

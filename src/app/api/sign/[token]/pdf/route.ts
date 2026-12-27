@@ -18,6 +18,7 @@ export async function GET(_request: Request, { params }: Context) {
   const [match] = await db
     .select({
       envelope: envelopes,
+      expiresAt: envelopeSigners.expires_at,
     })
     .from(envelopeSigners)
     .innerJoin(envelopes, eq(envelopes.id, envelopeSigners.envelope_id))
@@ -26,6 +27,12 @@ export async function GET(_request: Request, { params }: Context) {
 
   if (!match) {
     return Response.json({ error: "Not found" }, { status: 404 });
+  }
+  if (match.expiresAt && new Date(match.expiresAt).getTime() < Date.now()) {
+    return Response.json(
+      { error: "This signing link has expired" },
+      { status: 410 },
+    );
   }
 
   const key =

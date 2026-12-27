@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { auditEvents, envelopeSigners, envelopes } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { verifyAuditChain, verifyEnvelopeSeal } from "@/lib/crypto-seal";
 import { deletePdfObject, getPdfPresignedUrl } from "@/lib/storage";
 
 const uuidSchema = z.string().uuid();
@@ -41,6 +42,7 @@ export async function GET(_request: Request, { params }: Context) {
         email: envelopeSigners.email,
         role: envelopeSigners.role,
         status: envelopeSigners.status,
+        expires_at: envelopeSigners.expires_at,
         viewed_at: envelopeSigners.viewed_at,
         signed_at: envelopeSigners.signed_at,
         created_at: envelopeSigners.created_at,
@@ -54,17 +56,26 @@ export async function GET(_request: Request, { params }: Context) {
       .where(eq(auditEvents.envelope_id, envelope.id))
       .orderBy(desc(auditEvents.created_at))
       .limit(200),
-    getPdfPresignedUrl(envelope.original_object_key, 3600).catch(() => null),
+    getPdfPresignedUrl(envelope.original_object_key, 900).catch(() => null),
     envelope.signed_object_key
-      ? getPdfPresignedUrl(envelope.signed_object_key, 3600).catch(() => null)
+      ? getPdfPresignedUrl(envelope.signed_object_key, 900).catch(() => null)
       : Promise.resolve(null),
   ]);
+
+  const chainVerification = verifyAuditChain(events);
+  const sealVerification = verifyEnvelopeSeal({
+    manifest: envelope.seal_manifest ?? null,
+    signature: envelope.seal_signature ?? null,
+    publicKeySpkiB64: envelope.seal_public_key ?? null,
+  });
 
   return Response.json(
     {
       envelope,
       signers,
       auditEvents: events,
+      chainVerification,
+      sealVerification,
       urls: {
         originalUrl,
         signedUrl,

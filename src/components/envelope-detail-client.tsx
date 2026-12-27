@@ -7,9 +7,13 @@ import {
   CheckIcon,
   CopyIcon,
   DownloadIcon,
+  ExternalLinkIcon,
+  KeyRoundIcon,
+  LinkIcon,
   PlusIcon,
   RadioIcon,
   RefreshCwIcon,
+  ShieldAlertIcon,
   ShieldCheckIcon,
   SignatureIcon,
 } from "lucide-react";
@@ -41,6 +45,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import type { AuditEventRow, EnvelopeRow, SignerRole } from "@/db/schema";
 import { formatBytes, shortHash } from "@/lib/crypto";
+import type { AuditChainVerification } from "@/lib/crypto-seal";
+import { getRoleSummaryList } from "@/lib/rbac";
 
 export type SafeSignerRow = {
   id: string;
@@ -49,6 +55,7 @@ export type SafeSignerRow = {
   email: string;
   role: SignerRole;
   status: "pending" | "viewed" | "signed";
+  expires_at?: Date | null;
   viewed_at: Date | null;
   signed_at: Date | null;
   created_at: Date;
@@ -63,6 +70,8 @@ interface EnvelopeDetailClientProps {
   signersSealed: SealedLiveQuery<SafeSignerRow>;
   initialAudit: AuditEventRow[];
   auditSealed: SealedLiveQuery<AuditEventRow>;
+  initialChainVerification: AuditChainVerification;
+  initialSealVerification: { sealed: boolean; valid: boolean; reason?: string };
 }
 
 let detailSignedOut = false;
@@ -76,6 +85,8 @@ export function EnvelopeDetailClient({
   signersSealed,
   initialAudit,
   auditSealed,
+  initialChainVerification,
+  initialSealVerification,
 }: EnvelopeDetailClientProps) {
   const [sQuery] = useState(signersSealed);
   const [aQuery] = useState(auditSealed);
@@ -121,6 +132,8 @@ export function EnvelopeDetailClient({
 
   const signers = signersLive.data ?? initialSigners;
   const auditEvents = auditLive.data ?? initialAudit;
+  const latestSha256 = envelope.signed_sha256 ?? envelope.original_sha256;
+  const roleSummaries = getRoleSummaryList();
 
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState("");
@@ -272,6 +285,19 @@ export function EnvelopeDetailClient({
               variant="outline"
               size="sm"
               render={
+                <Link
+                  href={`/verify?sha256=${encodeURIComponent(latestSha256)}`}
+                />
+              }
+              nativeButton={false}
+            >
+              <ShieldCheckIcon data-icon="inline-start" />
+              Verify
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              render={
                 // biome-ignore lint/a11y/useAnchorContent: Base UI injects Button children into render element
                 <a
                   href={`/api/envelopes/${envelope.id}/certificate`}
@@ -396,6 +422,123 @@ export function EnvelopeDetailClient({
           </CardContent>
         </Card>
 
+        {/* Seal & Audit Chain Summary */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <KeyRoundIcon className="size-4" aria-hidden="true" />
+                  <CardTitle className="font-heading text-sm tracking-wider uppercase">
+                    Ed25519 Cryptographic Seal
+                  </CardTitle>
+                </div>
+                <Badge
+                  variant={
+                    !initialSealVerification.sealed
+                      ? "outline"
+                      : initialSealVerification.valid
+                        ? "default"
+                        : "destructive"
+                  }
+                >
+                  {!initialSealVerification.sealed
+                    ? "Pending"
+                    : initialSealVerification.valid
+                      ? "Valid"
+                      : "Invalid"}
+                </Badge>
+              </div>
+              <CardDescription>
+                Asymmetric seal over document hashes, signers, and audit tip.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Key ID</span>
+                <span className="font-mono">
+                  {envelope.seal_key_id ?? "Awaiting completion"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Sealed At</span>
+                <span className="font-mono tabular-nums">
+                  {envelope.sealed_at
+                    ? `${new Date(envelope.sealed_at).toISOString().slice(0, 19).replace("T", " ")} UTC`
+                    : "—"}
+                </span>
+              </div>
+              {envelope.seal_signature && (
+                <code className="break-all border border-border bg-muted/40 p-2 font-mono text-[10px]">
+                  {envelope.seal_signature.slice(0, 28)}…
+                  {envelope.seal_signature.slice(-12)}
+                </code>
+              )}
+              <a
+                href="/.well-known/papertrail-keys.json"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex w-fit items-center gap-1 pt-0.5 text-[11px] font-medium underline underline-offset-4 hover:text-muted-foreground"
+              >
+                Public Key Registry
+                <ExternalLinkIcon className="size-3" aria-hidden="true" />
+              </a>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <LinkIcon className="size-4" aria-hidden="true" />
+                  <CardTitle className="font-heading text-sm tracking-wider uppercase">
+                    Audit Chain Integrity
+                  </CardTitle>
+                </div>
+                <Badge
+                  variant={
+                    initialChainVerification.valid ? "default" : "destructive"
+                  }
+                >
+                  {initialChainVerification.valid ? (
+                    <ShieldCheckIcon className="mr-1 size-3" />
+                  ) : (
+                    <ShieldAlertIcon className="mr-1 size-3" />
+                  )}
+                  {initialChainVerification.valid ? "Intact" : "Tampered"}
+                </Badge>
+              </div>
+              <CardDescription>
+                Hash-chained append-only ledger protected by database update
+                guards.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Linked Entries</span>
+                <span className="font-mono tabular-nums">
+                  {initialChainVerification.checkedCount} verified
+                  {initialChainVerification.legacyUnchainedCount > 0
+                    ? ` (${initialChainVerification.legacyUnchainedCount} legacy)`
+                    : ""}
+                </span>
+              </div>
+              {initialChainVerification.tipHash && (
+                <code className="break-all border border-border bg-muted/40 p-2 font-mono text-[10px]">
+                  Tip {shortHash(initialChainVerification.tipHash, 14, 12)}
+                </code>
+              )}
+              <Link
+                href={`/verify?sha256=${encodeURIComponent(latestSha256)}`}
+                className="inline-flex w-fit items-center gap-1 pt-0.5 text-[11px] font-medium underline underline-offset-4 hover:text-muted-foreground"
+              >
+                Open Public Verification
+                <ExternalLinkIcon className="size-3" aria-hidden="true" />
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Recipients & Status */}
           <section className="flex flex-col gap-3">
@@ -430,6 +573,14 @@ export function EnvelopeDetailClient({
                       <span className="truncate text-xs text-muted-foreground">
                         {signer.email} · {signer.role}
                       </span>
+                      {signer.expires_at && (
+                        <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                          Expires{" "}
+                          {new Date(signer.expires_at)
+                            .toISOString()
+                            .slice(0, 10)}
+                        </span>
+                      )}
                     </div>
 
                     <Button
@@ -466,6 +617,9 @@ export function EnvelopeDetailClient({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                        #{ev.sequence_number}
+                      </span>
                       <Badge variant="outline" className="uppercase">
                         {ev.action}
                       </Badge>
@@ -484,6 +638,9 @@ export function EnvelopeDetailClient({
                   <div className="flex flex-wrap items-center gap-x-3 font-mono text-[10px] text-muted-foreground tabular-nums">
                     <span>{ev.actor_email}</span>
                     <span>SHA {shortHash(ev.pdf_sha256, 8, 6)}</span>
+                    {ev.entry_hash && (
+                      <span>Entry {shortHash(ev.entry_hash, 6, 4)}</span>
+                    )}
                     {ev.ip_address && <span>IP {ev.ip_address}</span>}
                   </div>
                 </div>
@@ -491,6 +648,34 @@ export function EnvelopeDetailClient({
             </div>
           </section>
         </div>
+
+        {/* Signer RBAC Matrix */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="font-heading text-sm tracking-wider uppercase">
+              Role-Based Access Control
+            </CardTitle>
+            <CardDescription>
+              Permissions enforced server-side on every signing and envelope
+              action.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {roleSummaries.map((item) => (
+              <div
+                key={item.role}
+                className="flex flex-col gap-1 border border-border bg-muted/25 p-3"
+              >
+                <span className="text-xs font-semibold tracking-wider uppercase">
+                  {item.label}
+                </span>
+                <p className="text-[11px] leading-snug text-muted-foreground">
+                  {item.description}
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       </main>
 
       {/* Add Signer Dialog */}
@@ -539,6 +724,7 @@ export function EnvelopeDetailClient({
                 >
                   <option value="signer">Signer</option>
                   <option value="reviewer">Reviewer</option>
+                  <option value="editor">Editor</option>
                   <option value="viewer">Viewer</option>
                 </select>
               </Field>

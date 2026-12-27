@@ -2,13 +2,9 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import {
-  auditEvents,
-  envelopeSigners,
-  envelopes,
-  SIGNER_ROLES,
-} from "@/db/schema";
+import { envelopeSigners, envelopes, SIGNER_ROLES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { appendAuditEvent } from "@/lib/crypto-seal";
 import {
   generateSigningToken,
   getRequestClientInfo,
@@ -69,11 +65,13 @@ export async function POST(request: Request, { params }: Context) {
   const ownerName = session.user.name || session.user.email || "Owner";
   const ownerEmail = session.user.email || "";
 
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
   if (body.mode === "rotate_link") {
     const { token, tokenHash } = generateSigningToken();
     const [updated] = await db
       .update(envelopeSigners)
-      .set({ token_hash: tokenHash })
+      .set({ token_hash: tokenHash, expires_at: expiresAt })
       .where(
         and(
           eq(envelopeSigners.id, body.signerId),
@@ -92,18 +90,19 @@ export async function POST(request: Request, { params }: Context) {
       return Response.json({ error: "Signer not found" }, { status: 404 });
     }
 
-    await db.insert(auditEvents).values({
-      envelope_id: envelope.id,
-      actor_id: session.user.id,
-      actor_name: ownerName,
-      actor_email: ownerEmail,
+    await appendAuditEvent({
+      envelopeId: envelope.id,
+      actorId: session.user.id,
+      actorName: ownerName,
+      actorEmail: ownerEmail,
       action: "link_rotated",
-      pdf_sha256: envelope.signed_sha256 ?? envelope.original_sha256,
-      ip_address: ipAddress,
-      user_agent: userAgent,
+      pdfSha256: envelope.signed_sha256 ?? envelope.original_sha256,
+      ipAddress,
+      userAgent,
       metadata: {
         signerId: updated.id,
         signerEmail: updated.email,
+        expiresAt: expiresAt.toISOString(),
       },
     });
 
@@ -115,6 +114,7 @@ export async function POST(request: Request, { params }: Context) {
           email: updated.email,
           role: updated.role,
           signingUrl: `${origin}/sign/${token}`,
+          expiresAt: expiresAt.toISOString(),
         },
         txid: updated.txid,
       },
@@ -135,6 +135,7 @@ export async function POST(request: Request, { params }: Context) {
       email: body.email,
       role: body.role,
       token_hash: tokenHash,
+      expires_at: expiresAt,
       status: "pending",
     })
     .returning({
@@ -157,19 +158,20 @@ export async function POST(request: Request, { params }: Context) {
       .where(eq(envelopes.id, envelope.id));
   }
 
-  await db.insert(auditEvents).values({
-    envelope_id: envelope.id,
-    actor_id: session.user.id,
-    actor_name: ownerName,
-    actor_email: ownerEmail,
+  await appendAuditEvent({
+    envelopeId: envelope.id,
+    actorId: session.user.id,
+    actorName: ownerName,
+    actorEmail: ownerEmail,
     action: "sent",
-    pdf_sha256: envelope.signed_sha256 ?? envelope.original_sha256,
-    ip_address: ipAddress,
-    user_agent: userAgent,
+    pdfSha256: envelope.signed_sha256 ?? envelope.original_sha256,
+    ipAddress,
+    userAgent,
     metadata: {
       signerId: createdSigner.id,
       signerEmail: createdSigner.email,
       role: createdSigner.role,
+      expiresAt: expiresAt.toISOString(),
     },
   });
 
@@ -181,6 +183,7 @@ export async function POST(request: Request, { params }: Context) {
         email: createdSigner.email,
         role: createdSigner.role,
         signingUrl: `${origin}/sign/${token}`,
+        expiresAt: expiresAt.toISOString(),
       },
       txid: createdSigner.txid,
     },

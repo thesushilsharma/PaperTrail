@@ -1,7 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db } from "@/db";
-import { auditEvents, envelopeSigners, envelopes } from "@/db/schema";
+import { envelopeSigners, envelopes } from "@/db/schema";
+import {
+  appendAuditEvent,
+  isValidPdfMagicBytes,
+  sealEnvelopeWithEd25519,
+} from "@/lib/crypto-seal";
+import { canSubmitSigningAction } from "@/lib/rbac";
 import { getRequestClientInfo, sha256Hex } from "@/lib/server-crypto";
 import { uploadPdfObject } from "@/lib/storage";
 
@@ -41,9 +47,16 @@ export async function GET(request: Request, { params }: Context) {
   }
 
   const { signer, envelope } = match;
+  if (signer.expires_at && new Date(signer.expires_at).getTime() < Date.now()) {
+    return Response.json(
+      { error: "This signing link has expired. Ask the owner for a new link." },
+      { status: 410 },
+    );
+  }
+
   const { ipAddress, userAgent } = getRequestClientInfo(request);
 
-  // Record first view immutably
+  // Record first view immutably on the hash chain
   if (signer.status === "pending") {
     const now = new Date();
     await db
@@ -55,15 +68,15 @@ export async function GET(request: Request, { params }: Context) {
           eq(envelopeSigners.status, "pending"),
         ),
       );
-    await db.insert(auditEvents).values({
-      envelope_id: envelope.id,
-      actor_id: signer.id,
-      actor_name: signer.name,
-      actor_email: signer.email,
+    await appendAuditEvent({
+      envelopeId: envelope.id,
+      actorId: signer.id,
+      actorName: signer.name,
+      actorEmail: signer.email,
       action: "viewed",
-      pdf_sha256: envelope.signed_sha256 ?? envelope.original_sha256,
-      ip_address: ipAddress,
-      user_agent: userAgent,
+      pdfSha256: envelope.signed_sha256 ?? envelope.original_sha256,
+      ipAddress,
+      userAgent,
       metadata: { role: signer.role },
     });
   }
@@ -77,6 +90,7 @@ export async function GET(request: Request, { params }: Context) {
         role: signer.role,
         status: signer.status === "pending" ? "viewed" : signer.status,
         signedAt: signer.signed_at,
+        expiresAt: signer.expires_at,
       },
       envelope: {
         id: envelope.id,
@@ -109,15 +123,23 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   const { signer, envelope } = match;
+  if (signer.expires_at && new Date(signer.expires_at).getTime() < Date.now()) {
+    return Response.json(
+      { error: "This signing link has expired" },
+      { status: 410 },
+    );
+  }
   if (signer.status === "signed") {
     return Response.json(
       { error: "This signing link has already been signed" },
       { status: 409 },
     );
   }
-  if (signer.role === "viewer") {
+  if (!canSubmitSigningAction(signer.role)) {
     return Response.json(
-      { error: "View-only links cannot submit signatures" },
+      {
+        error: `Role "${signer.role}" does not have permission to sign or approve this document`,
+      },
       { status: 403 },
     );
   }
@@ -147,6 +169,12 @@ export async function POST(request: Request, { params }: Context) {
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isValidPdfMagicBytes(bytes)) {
+    return Response.json(
+      { error: "Submitted file is not a valid PDF document" },
+      { status: 400 },
+    );
+  }
   try {
     await PDFDocument.load(bytes, { ignoreEncryption: false });
   } catch {
@@ -171,13 +199,15 @@ export async function POST(request: Request, { params }: Context) {
     .where(eq(envelopeSigners.id, signer.id))
     .returning({ id: envelopeSigners.id, txid: txidExpr });
 
-  // Check if all signer-role recipients have now signed
+  // Check if all required signer/editor roles have now signed
   const allSigners = await db
     .select({ role: envelopeSigners.role, status: envelopeSigners.status })
     .from(envelopeSigners)
     .where(eq(envelopeSigners.envelope_id, envelope.id));
 
-  const requiredSigners = allSigners.filter((s) => s.role === "signer");
+  const requiredSigners = allSigners.filter(
+    (s) => s.role === "signer" || s.role === "editor" || s.role === "owner",
+  );
   const allDone =
     requiredSigners.length > 0 &&
     requiredSigners.every((s) => s.status === "signed");
@@ -196,38 +226,60 @@ export async function POST(request: Request, { params }: Context) {
     })
     .where(eq(envelopes.id, envelope.id));
 
-  await db.insert(auditEvents).values([
-    {
-      envelope_id: envelope.id,
-      actor_id: signer.id,
-      actor_name: signer.name,
-      actor_email: signer.email,
-      action: "signed",
-      pdf_sha256: serverSha256,
-      ip_address: ipAddress,
-      user_agent: userAgent,
-      metadata: {
-        role: signer.role,
-        fieldCount,
-        previousSha256: envelope.signed_sha256 ?? envelope.original_sha256,
-      },
+  await appendAuditEvent({
+    envelopeId: envelope.id,
+    actorId: signer.id,
+    actorName: signer.name,
+    actorEmail: signer.email,
+    action: "signed",
+    pdfSha256: serverSha256,
+    ipAddress,
+    userAgent,
+    metadata: {
+      role: signer.role,
+      fieldCount,
+      previousSha256: envelope.signed_sha256 ?? envelope.original_sha256,
     },
-    ...(allDone
-      ? [
-          {
-            envelope_id: envelope.id,
-            actor_id: "system",
-            actor_name: "PaperTrail",
-            actor_email: "audit@papertrail.local",
-            action: "completed" as const,
-            pdf_sha256: serverSha256,
-            ip_address: ipAddress,
-            user_agent: userAgent,
-            metadata: { totalRequiredSigners: requiredSigners.length },
-          },
-        ]
-      : []),
-  ]);
+  });
+
+  let sealInfo: { keyId: string; algorithm: string; sealedAt: string } | null =
+    null;
+
+  if (allDone) {
+    await appendAuditEvent({
+      envelopeId: envelope.id,
+      actorId: "system",
+      actorName: "PaperTrail",
+      actorEmail: "audit@papertrail.local",
+      action: "completed",
+      pdfSha256: serverSha256,
+      ipAddress,
+      userAgent,
+      metadata: { totalRequiredSigners: requiredSigners.length },
+    });
+
+    const sealed = await sealEnvelopeWithEd25519(envelope.id);
+    await appendAuditEvent({
+      envelopeId: envelope.id,
+      actorId: "system",
+      actorName: "PaperTrail Seal Service",
+      actorEmail: "seal@papertrail.local",
+      action: "sealed",
+      pdfSha256: serverSha256,
+      ipAddress,
+      userAgent,
+      metadata: {
+        algorithm: sealed.algorithm,
+        keyId: sealed.keyId,
+        signaturePrefix: sealed.signature.slice(0, 24),
+      },
+    });
+    sealInfo = {
+      keyId: sealed.keyId,
+      algorithm: sealed.algorithm,
+      sealedAt: sealed.sealedAt.toISOString(),
+    };
+  }
 
   return Response.json(
     {
@@ -235,6 +287,7 @@ export async function POST(request: Request, { params }: Context) {
       signedSha256: serverSha256,
       envelopeStatus: nextStatus,
       signedAt: signedAt.toISOString(),
+      seal: sealInfo,
       txid: updatedSigner?.txid,
     },
     { headers: { "Cache-Control": "no-store" } },

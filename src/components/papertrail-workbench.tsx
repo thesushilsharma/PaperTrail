@@ -620,6 +620,14 @@ export function PaperTrailWorkbench() {
               <Button
                 size="sm"
                 variant="ghost"
+                render={<Link href="/verify" />}
+                nativeButton={false}
+              >
+                Verify
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
                 render={<Link href="/docs" />}
                 nativeButton={false}
               >

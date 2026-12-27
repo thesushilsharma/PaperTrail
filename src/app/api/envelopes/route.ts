@@ -3,13 +3,9 @@ import { desc, eq, inArray, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { db } from "@/db";
-import {
-  auditEvents,
-  envelopeSigners,
-  envelopes,
-  SIGNER_ROLES,
-} from "@/db/schema";
+import { envelopeSigners, envelopes, SIGNER_ROLES } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
+import { appendAuditEvent, isValidPdfMagicBytes } from "@/lib/crypto-seal";
 import {
   generateSigningToken,
   getRequestClientInfo,
@@ -129,6 +125,12 @@ export async function POST(request: Request) {
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isValidPdfMagicBytes(bytes)) {
+    return Response.json(
+      { error: "Uploaded file failed PDF magic-byte validation (%PDF-)" },
+      { status: 400 },
+    );
+  }
   let pageCount = 1;
   try {
     const loaded = await PDFDocument.load(bytes, { ignoreEncryption: false });
@@ -194,6 +196,8 @@ export async function POST(request: Request) {
       txid: txidExpr,
     });
 
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
   if (parsedSigners.length > 0) {
     const signerValues = parsedSigners.map((signer) => {
       const signerId = randomUUID();
@@ -212,6 +216,7 @@ export async function POST(request: Request) {
         email: signer.email,
         role: signer.role,
         token_hash: tokenHash,
+        expires_at: expiresAt,
         status: "pending" as const,
       };
     });
@@ -219,41 +224,39 @@ export async function POST(request: Request) {
     await db.insert(envelopeSigners).values(signerValues);
   }
 
-  await db.insert(auditEvents).values([
-    {
-      envelope_id: envelopeId,
-      actor_id: session.user.id,
-      actor_name: ownerName,
-      actor_email: ownerEmail,
-      action: "created",
-      pdf_sha256: originalSha256,
-      ip_address: ipAddress,
-      user_agent: userAgent,
-      metadata: {
-        fileName: file.name,
-        fileSize: bytes.byteLength,
-        pageCount,
-      },
+  await appendAuditEvent({
+    envelopeId,
+    actorId: session.user.id,
+    actorName: ownerName,
+    actorEmail: ownerEmail,
+    action: "created",
+    pdfSha256: originalSha256,
+    ipAddress,
+    userAgent,
+    metadata: {
+      fileName: file.name,
+      fileSize: bytes.byteLength,
+      pageCount,
     },
-    ...(parsedSigners.length > 0
-      ? [
-          {
-            envelope_id: envelopeId,
-            actor_id: session.user.id,
-            actor_name: ownerName,
-            actor_email: ownerEmail,
-            action: "sent" as const,
-            pdf_sha256: originalSha256,
-            ip_address: ipAddress,
-            user_agent: userAgent,
-            metadata: {
-              recipientCount: parsedSigners.length,
-              recipients: parsedSigners.map((s) => s.email),
-            },
-          },
-        ]
-      : []),
-  ]);
+  });
+
+  if (parsedSigners.length > 0) {
+    await appendAuditEvent({
+      envelopeId,
+      actorId: session.user.id,
+      actorName: ownerName,
+      actorEmail: ownerEmail,
+      action: "sent",
+      pdfSha256: originalSha256,
+      ipAddress,
+      userAgent,
+      metadata: {
+        recipientCount: parsedSigners.length,
+        recipients: parsedSigners.map((s) => s.email),
+        expiresAt: expiresAt.toISOString(),
+      },
+    });
+  }
 
   const { txid, ...envelope } = created;
   return Response.json(

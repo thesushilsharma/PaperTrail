@@ -13,6 +13,7 @@ import {
   View,
 } from "@formepdf/react";
 import type { AuditEventRow, EnvelopeRow } from "@/db/schema";
+import type { AuditChainVerification } from "@/lib/crypto-seal";
 
 interface SignerSummary {
   id: string;
@@ -29,6 +30,8 @@ export interface CertificateInput {
   signers: SignerSummary[];
   auditEvents: AuditEventRow[];
   verificationUrl: string;
+  chainVerification: AuditChainVerification;
+  sealVerification: { sealed: boolean; valid: boolean; reason?: string };
 }
 
 const styles = StyleSheet.create({
@@ -148,8 +151,26 @@ function shortHex(hex: string | null | undefined): string {
 export async function renderAuditCertificatePdf(
   input: CertificateInput,
 ): Promise<Uint8Array> {
-  const { envelope, signers, auditEvents, verificationUrl } = input;
+  const {
+    envelope,
+    signers,
+    auditEvents,
+    verificationUrl,
+    chainVerification,
+    sealVerification,
+  } = input;
   const generatedAt = fmtUtc(new Date());
+  const chainSummary =
+    chainVerification.checkedCount === 0
+      ? `LEGACY (${chainVerification.legacyUnchainedCount} unchained)`
+      : chainVerification.valid
+        ? `INTACT — ${chainVerification.checkedCount}/${chainVerification.checkedCount} linked entries`
+        : `BROKEN at sequence #${chainVerification.brokenAtSequence}`;
+  const sealSummary = !sealVerification.sealed
+    ? "PENDING (awaiting completion)"
+    : sealVerification.valid
+      ? `VALID (${envelope.seal_algorithm ?? "Ed25519"})`
+      : `INVALID (${sealVerification.reason ?? "verification failed"})`;
 
   const element = (
     <Document
@@ -175,7 +196,7 @@ export async function renderAuditCertificatePdf(
           <View style={{ alignItems: "center" }}>
             <QrCode data={verificationUrl} size={62} color="#1c1917" />
             <Text style={{ fontSize: 6, color: "#78716c", marginTop: 2 }}>
-              Verify record
+              Scan to verify
             </Text>
           </View>
         </View>
@@ -206,6 +227,55 @@ export async function renderAuditCertificatePdf(
               <View style={{ marginTop: 3 }}>
                 <Text style={styles.metaLabel}>Final Signed PDF SHA-256</Text>
                 <Text style={styles.mono}>{envelope.signed_sha256}</Text>
+              </View>
+            )}
+            <View style={{ marginTop: 4 }}>
+              <Text style={styles.metaLabel}>Public Verification URL</Text>
+              <Text style={styles.mono}>{verificationUrl}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Cryptographic Seal & Audit Chain */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            Cryptographic Seal & Audit Chain
+          </Text>
+          <View style={styles.card}>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Ed25519 Seal Status</Text>
+              <Text style={{ fontSize: 8.5, fontWeight: 700 }}>
+                {sealSummary}
+              </Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Seal Key ID</Text>
+              <Text style={styles.mono}>{envelope.seal_key_id ?? "—"}</Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Sealed At</Text>
+              <Text style={styles.mono}>{fmtUtc(envelope.sealed_at)}</Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Audit Chain Status</Text>
+              <Text style={{ fontSize: 8.5, fontWeight: 700 }}>
+                {chainSummary}
+              </Text>
+            </View>
+            {envelope.seal_signature && (
+              <View style={{ marginTop: 3 }}>
+                <Text style={styles.metaLabel}>
+                  Ed25519 Signature Fingerprint
+                </Text>
+                <Text style={styles.mono}>
+                  {shortHex(envelope.seal_signature)}
+                </Text>
+              </View>
+            )}
+            {chainVerification.tipHash && (
+              <View style={{ marginTop: 3 }}>
+                <Text style={styles.metaLabel}>Audit Chain Tip Hash</Text>
+                <Text style={styles.mono}>{chainVerification.tipHash}</Text>
               </View>
             )}
           </View>

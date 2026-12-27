@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { auditEvents, envelopeSigners, envelopes } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { renderAuditCertificatePdf } from "@/lib/certificate-pdf";
+import { verifyAuditChain, verifyEnvelopeSeal } from "@/lib/crypto-seal";
 import { getRequestOrigin } from "@/lib/server-crypto";
 
 const uuidSchema = z.string().uuid();
@@ -49,18 +50,27 @@ export async function GET(request: Request, { params }: Context) {
       .select()
       .from(auditEvents)
       .where(eq(auditEvents.envelope_id, envelope.id))
-      .orderBy(asc(auditEvents.created_at)),
+      .orderBy(asc(auditEvents.sequence_number), asc(auditEvents.created_at)),
   ]);
 
   try {
     const origin = getRequestOrigin(request);
-    const verificationUrl = `${origin}/dashboard/${envelope.id}`;
+    const verifyHash = envelope.signed_sha256 ?? envelope.original_sha256;
+    const verificationUrl = `${origin}/verify?sha256=${encodeURIComponent(verifyHash)}`;
+    const chainVerification = verifyAuditChain(events);
+    const sealVerification = verifyEnvelopeSeal({
+      manifest: envelope.seal_manifest ?? null,
+      signature: envelope.seal_signature ?? null,
+      publicKeySpkiB64: envelope.seal_public_key ?? null,
+    });
 
     const pdfBytes = await renderAuditCertificatePdf({
       envelope,
       signers,
       auditEvents: events,
       verificationUrl,
+      chainVerification,
+      sealVerification,
     });
 
     const safeName =
