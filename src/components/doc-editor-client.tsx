@@ -161,6 +161,16 @@ export function DocEditorClient({
     };
   }, [emitSessionClosed]);
 
+  // Warn before accidentally closing a tab with unsaved .docx edits
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
   const saveDocxBytesToServer = useCallback(
     async (bytes: Uint8Array) => {
       setIsSaving(true);
@@ -789,8 +799,10 @@ export function DocEditorClient({
                     <Input
                       id="collab-email"
                       type="email"
+                      autoComplete="email"
+                      spellCheck={false}
                       required
-                      placeholder="colleague@company.com"
+                      placeholder="colleague@company.com…"
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                     />

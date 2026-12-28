@@ -1,14 +1,15 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray, or, sql } from "drizzle-orm";
 import {
   ArrowRightIcon,
   FilePenLineIcon,
+  HistoryIcon,
   SendIcon,
   ShieldCheckIcon,
-  SignatureIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +22,13 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { db } from "@/db";
-import { auditEvents, docs, envelopeSigners, envelopes } from "@/db/schema";
+import {
+  docCollaborators,
+  docs,
+  envelopeSigners,
+  envelopes,
+  workspaceAuditEvents,
+} from "@/db/schema";
 import { auth } from "@/lib/auth/server";
 import { shortHash } from "@/lib/crypto";
 
@@ -32,6 +39,21 @@ async function WorkspaceOverviewLoader() {
   }
 
   const userId = session.user.id;
+  const normalizedEmail = (session.user.email ?? "").trim().toLowerCase();
+
+  const sharedEntries = await db
+    .select({ doc_id: docCollaborators.doc_id })
+    .from(docCollaborators)
+    .where(
+      normalizedEmail
+        ? or(
+            eq(docCollaborators.user_id, userId),
+            sql`LOWER(${docCollaborators.email}) = ${normalizedEmail}`,
+          )
+        : eq(docCollaborators.user_id, userId),
+    );
+  const sharedDocIds = sharedEntries.map((e) => e.doc_id);
+
   const [userEnvelopes, userDocs, userSigners, recentEvents] =
     await Promise.all([
       db
@@ -48,7 +70,11 @@ async function WorkspaceOverviewLoader() {
       db
         .select({ id: docs.id })
         .from(docs)
-        .where(eq(docs.owner_id, userId))
+        .where(
+          sharedDocIds.length > 0
+            ? or(eq(docs.owner_id, userId), inArray(docs.id, sharedDocIds))
+            : eq(docs.owner_id, userId),
+        )
         .limit(100),
       db
         .select({ status: envelopeSigners.status })
@@ -57,19 +83,24 @@ async function WorkspaceOverviewLoader() {
         .where(eq(envelopes.owner_id, userId)),
       db
         .select({
-          id: auditEvents.id,
-          envelope_id: auditEvents.envelope_id,
-          action: auditEvents.action,
-          actor_name: auditEvents.actor_name,
-          pdf_sha256: auditEvents.pdf_sha256,
-          created_at: auditEvents.created_at,
-          envelope_title: envelopes.title,
+          id: workspaceAuditEvents.id,
+          category: workspaceAuditEvents.category,
+          resource_type: workspaceAuditEvents.resource_type,
+          resource_id: workspaceAuditEvents.resource_id,
+          resource_title: workspaceAuditEvents.resource_title,
+          action: workspaceAuditEvents.action,
+          outcome: workspaceAuditEvents.outcome,
+          actor_name: workspaceAuditEvents.actor_name,
+          sha256_after: workspaceAuditEvents.sha256_after,
+          created_at: workspaceAuditEvents.created_at,
         })
-        .from(auditEvents)
-        .innerJoin(envelopes, eq(envelopes.id, auditEvents.envelope_id))
-        .where(eq(envelopes.owner_id, userId))
-        .orderBy(desc(auditEvents.created_at))
-        .limit(6),
+        .from(workspaceAuditEvents)
+        .where(eq(workspaceAuditEvents.owner_id, userId))
+        .orderBy(
+          desc(workspaceAuditEvents.sequence_number),
+          desc(workspaceAuditEvents.created_at),
+        )
+        .limit(8),
     ]);
 
   const sealedCount = userEnvelopes.filter((e) => Boolean(e.sealed_at)).length;
@@ -79,64 +110,26 @@ async function WorkspaceOverviewLoader() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-foreground"
-          >
-            <SignatureIcon className="size-5" aria-hidden="true" />
-            <span className="font-heading text-lg font-semibold tracking-tight">
-              PaperTrail
-            </span>
-          </Link>
-          <Badge variant="outline">Dashboard</Badge>
-        </div>
+      <AppHeader
+        contained
+        actions={
+          <span className="hidden text-xs text-muted-foreground sm:inline">
+            {session.user.name || session.user.email}
+          </span>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/audit" />}
-            nativeButton={false}
-          >
-            Audit Log
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/verify" />}
-            nativeButton={false}
-          >
-            Verify
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/docs" />}
-            nativeButton={false}
-          >
-            Docs
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            render={<Link href="/envelopes" />}
-            nativeButton={false}
-          >
-            Envelopes
-          </Button>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
+      <main
+        id="main-content"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10"
+      >
         <div className="flex flex-col gap-1.5">
           <h1 className="font-heading text-3xl font-semibold tracking-tight">
             Workspace Overview
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Signed in as {session.user.name || session.user.email}. Jump into
-            drafts, signing envelopes, or cryptographic verification.
+          <p className="max-w-xl text-sm text-pretty text-muted-foreground">
+            Manage drafts, signing envelopes, cryptographic verification, and
+            your hash-chained audit trail from one place.
           </p>
         </div>
 
@@ -147,129 +140,165 @@ async function WorkspaceOverviewLoader() {
           <MetricCard label="Documents" value={userDocs.length} />
         </div>
 
-        <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-3">
-          <Link
-            href="/envelopes"
-            className="group flex flex-col gap-1.5 bg-card p-5 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
-          >
-            <div className="flex items-center justify-between">
-              <SendIcon
-                className="size-4 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <ArrowRightIcon
-                className="size-3.5 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </div>
-            <span className="font-heading text-base font-medium">
-              Envelopes
-            </span>
-            <p className="text-xs text-muted-foreground">
-              Send signing links, track status, and download audit certificates.
-            </p>
-          </Link>
-
-          <Link
+        <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <QuickTile
             href="/docs"
-            className="group flex flex-col gap-1.5 bg-card p-5 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
-          >
-            <div className="flex items-center justify-between">
+            icon={
               <FilePenLineIcon
                 className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
-              <ArrowRightIcon
-                className="size-3.5 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
+            }
+            title="Docs"
+            description="Draft Word files, share RBAC roles, and convert straight to PDF."
+          />
+          <QuickTile
+            href="/envelopes"
+            icon={
+              <SendIcon
+                className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
-            </div>
-            <span className="font-heading text-base font-medium">Docs</span>
-            <p className="text-xs text-muted-foreground">
-              Draft Word documents with versions and hand straight off to sign.
-            </p>
-          </Link>
-
-          <Link
+            }
+            title="Envelopes"
+            description="Send signing links, track live status, and export certificates."
+          />
+          <QuickTile
+            href="/audit"
+            icon={
+              <HistoryIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+            }
+            title="Audit Log"
+            description="Inspect PDF, Docs, and security events with CSV/JSON export."
+          />
+          <QuickTile
             href="/verify"
-            className="group flex flex-col gap-1.5 bg-card p-5 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
-          >
-            <div className="flex items-center justify-between">
+            icon={
               <ShieldCheckIcon
                 className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
-              <ArrowRightIcon
-                className="size-3.5 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </div>
-            <span className="font-heading text-base font-medium">Verify</span>
-            <p className="text-xs text-muted-foreground">
-              Verify PDF SHA-256 digests, Ed25519 seals, and audit chains.
-            </p>
-          </Link>
+            }
+            title="Verify"
+            description="Check SHA-256 digests and Ed25519 seals with zero upload."
+          />
         </div>
 
         <Separator />
 
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="font-heading text-sm font-semibold tracking-wider uppercase">
-              Recent Activity
+              Recent Workspace Activity
             </h2>
             <Button
               variant="ghost"
               size="xs"
-              render={<Link href="/envelopes" />}
+              render={<Link href="/audit" />}
               nativeButton={false}
             >
-              View All Envelopes
+              Full Audit Log
               <ArrowRightIcon data-icon="inline-end" />
             </Button>
           </div>
 
           {recentEvents.length === 0 ? (
             <div className="border border-dashed border-border bg-card p-6 text-xs text-muted-foreground">
-              No envelope activity yet. Create an envelope or convert a document
-              from Docs to begin tracking events.
+              No workspace activity yet. Open Docs or create an envelope to
+              start recording events.
             </div>
           ) : (
             <div className="flex flex-col divide-y divide-border border border-border bg-card">
-              {recentEvents.map((ev) => (
-                <Link
-                  key={ev.id}
-                  href={`/envelopes/${ev.envelope_id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 p-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Badge variant="outline" className="uppercase">
-                      {ev.action}
-                    </Badge>
-                    <span className="truncate text-sm font-medium">
-                      {ev.envelope_title}
-                    </span>
-                    <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-                      {ev.actor_name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3 font-mono text-[10px] text-muted-foreground tabular-nums">
-                    <span>{shortHash(ev.pdf_sha256, 6, 4)}</span>
-                    <time>
-                      {new Date(ev.created_at)
-                        .toISOString()
-                        .slice(0, 16)
-                        .replace("T", " ")}{" "}
-                      UTC
-                    </time>
-                  </div>
-                </Link>
-              ))}
+              {recentEvents.map((ev) => {
+                const href =
+                  ev.resource_id && ev.resource_type === "envelope"
+                    ? `/envelopes/${ev.resource_id}`
+                    : ev.resource_id && ev.resource_type === "doc"
+                      ? `/docs/${ev.resource_id}`
+                      : "/audit";
+
+                return (
+                  <Link
+                    key={ev.id}
+                    href={href}
+                    className="flex flex-wrap items-center justify-between gap-2 p-4 transition-colors duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Badge
+                        variant={
+                          ev.category === "security"
+                            ? "destructive"
+                            : ev.category === "doc"
+                              ? "secondary"
+                              : "outline"
+                        }
+                        className="uppercase"
+                      >
+                        {ev.category}
+                      </Badge>
+                      <Badge variant="outline" className="uppercase">
+                        {ev.action.replaceAll("_", " ")}
+                      </Badge>
+                      <span className="truncate text-sm font-medium">
+                        {ev.resource_title ?? ev.actor_name}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-[10px] text-muted-foreground tabular-nums">
+                      {ev.sha256_after && (
+                        <span translate="no">
+                          {shortHash(ev.sha256_after, 6, 4)}
+                        </span>
+                      )}
+                      <time>
+                        {new Date(ev.created_at)
+                          .toISOString()
+                          .slice(0, 16)
+                          .replace("T", " ")}{" "}
+                        UTC
+                      </time>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
       </main>
     </div>
+  );
+}
+
+function QuickTile({
+  href,
+  icon,
+  title,
+  description,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex flex-col gap-1.5 bg-card p-5 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
+    >
+      <div className="flex items-center justify-between">
+        {icon}
+        <ArrowRightIcon
+          className="size-3.5 text-muted-foreground transition-transform duration-150 ease-[var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
+          aria-hidden="true"
+        />
+      </div>
+      <span className="font-heading text-base font-medium">{title}</span>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {description}
+      </p>
+    </Link>
   );
 }
 

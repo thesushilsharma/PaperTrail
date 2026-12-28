@@ -13,13 +13,12 @@ import {
   SearchIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
-  SignatureIcon,
   XCircleIcon,
   XIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AppHeader } from "@/components/app-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Attachment,
@@ -230,57 +229,12 @@ export function VerifyDocsClient() {
         }}
       />
 
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-foreground"
-          >
-            <SignatureIcon className="size-5" aria-hidden="true" />
-            <span className="font-heading text-lg font-semibold tracking-tight">
-              PaperTrail
-            </span>
-          </Link>
-          <Badge variant="outline">Verify</Badge>
-        </div>
+      <AppHeader contained />
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/dashboard" />}
-            nativeButton={false}
-          >
-            Dashboard
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/" />}
-            nativeButton={false}
-          >
-            Quick Sign
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/docs" />}
-            nativeButton={false}
-          >
-            Docs
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            render={<Link href="/envelopes" />}
-            nativeButton={false}
-          >
-            Envelopes
-          </Button>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-10">
+      <main
+        id="main-content"
+        className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10"
+      >
         {/* Intro */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">

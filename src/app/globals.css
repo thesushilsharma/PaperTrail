@@ -132,11 +132,18 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
-    overscroll-behavior: none;
   }
   body {
     @apply bg-background text-foreground;
-    overscroll-behavior: none;
+  }
+  h1 {
+    text-wrap: balance;
+  }
+  @media (pointer: fine) {
+    html,
+    body {
+      overscroll-behavior: none;
+    }
   }
   button,
   a,

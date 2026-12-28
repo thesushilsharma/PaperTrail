@@ -9,10 +9,11 @@ import {
   SearchIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
-  SignatureIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,13 +79,35 @@ export function AuditLogClient({
   initialEvents,
   initialChain,
 }: AuditLogClientProps) {
+  const searchParams = useSearchParams();
+  const initialCategoryParam = searchParams.get("category");
+  const initialCat: CategoryTab =
+    initialCategoryParam === "envelope" ||
+    initialCategoryParam === "doc" ||
+    initialCategoryParam === "security"
+      ? initialCategoryParam
+      : "all";
+
   const [events, setEvents] = useState(initialEvents);
   const [chain, setChain] = useState(initialChain);
-  const [category, setCategory] = useState<CategoryTab>("all");
-  const [actionFilter, setActionFilter] = useState("all");
-  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<CategoryTab>(initialCat);
+  const [actionFilter, setActionFilter] = useState(
+    searchParams.get("action") || "all",
+  );
+  const [search, setSearch] = useState(searchParams.get("q") || "");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Reflect active filters in URL without triggering navigation
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (category !== "all") params.set("category", category);
+    if (actionFilter !== "all") params.set("action", actionFilter);
+    if (search.trim()) params.set("q", search.trim());
+    const qs = params.toString();
+    const nextUrl = qs ? `/audit?${qs}` : "/audit";
+    window.history.replaceState(null, "", nextUrl);
+  }, [category, actionFilter, search]);
 
   const uniqueActions = useMemo(() => {
     const set = new Set<string>();
@@ -208,21 +231,12 @@ export function AuditLogClient({
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-foreground"
-          >
-            <SignatureIcon className="size-5" aria-hidden="true" />
-            <span className="font-heading text-lg font-semibold tracking-tight">
-              PaperTrail
-            </span>
-          </Link>
-          <Badge variant="outline">Audit Log</Badge>
+      <AppHeader
+        contained
+        badge={
           <Badge
             variant={chain.valid ? "secondary" : "destructive"}
-            className="hidden gap-1 sm:inline-flex"
+            className="gap-1"
           >
             {chain.valid ? (
               <ShieldCheckIcon className="size-3" aria-hidden="true" />
@@ -231,37 +245,13 @@ export function AuditLogClient({
             )}
             {chain.valid ? "Chain Intact" : "Chain Broken"}
           </Badge>
-        </div>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/dashboard" />}
-            nativeButton={false}
-          >
-            Dashboard
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/docs" />}
-            nativeButton={false}
-          >
-            Docs
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            render={<Link href="/envelopes" />}
-            nativeButton={false}
-          >
-            Envelopes
-          </Button>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
+      <main
+        id="main-content"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10"
+      >
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1.5">
             <h1 className="font-heading text-3xl font-semibold tracking-tight">

@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppHeader } from "@/components/app-header";
 import { PdfPageCanvas } from "@/components/pdf-page-canvas";
 import { PdfThumbnails } from "@/components/pdf-thumbnails";
 import { SignatureDialog } from "@/components/signature-dialog";
@@ -505,168 +506,175 @@ export function PaperTrailWorkbench() {
       />
 
       {/* Top Application Header */}
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)]">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={handleResetDocument}
-            className="flex shrink-0 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <SignatureIcon
-              className="size-5 text-foreground"
-              aria-hidden="true"
-            />
-            <span className="font-heading text-lg font-semibold tracking-tight">
-              PaperTrail
-            </span>
-          </button>
-
-          {doc && (
-            <>
-              <Separator
-                orientation="vertical"
-                className="hidden h-5 md:block"
-              />
-              <div className="hidden min-w-0 flex-col md:flex">
-                <span className="truncate text-xs font-medium text-foreground">
-                  {doc.fileName}
-                </span>
-                <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-                  {doc.pageCount}p · {formatBytes(doc.fileSize)} ·{" "}
-                  {shortHash(doc.sha256, 8, 6)}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Center Zoom & Page Controls */}
-        {doc && (
-          <div className="hidden items-center gap-1 border border-border bg-background p-0.5 sm:flex">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => handleStepZoom(-1)}
-                    disabled={zoom <= 0.5}
-                    aria-label="Zoom out"
-                  />
-                }
-              >
-                <MinusIcon />
-              </TooltipTrigger>
-              <TooltipContent>Zoom out</TooltipContent>
-            </Tooltip>
-            <span className="w-12 text-center font-mono text-[11px] font-medium tabular-nums">
-              {Math.round(zoom * 100)}%
-            </span>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => handleStepZoom(1)}
-                    disabled={zoom >= 2}
-                    aria-label="Zoom in"
-                  />
-                }
-              >
-                <PlusIcon />
-              </TooltipTrigger>
-              <TooltipContent>Zoom in</TooltipContent>
-            </Tooltip>
-            <Separator orientation="vertical" className="mx-0.5 h-4" />
-            <Button
+      {!doc || !pdfProxy ? (
+        <AppHeader contained />
+      ) : (
+        <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)]">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
               type="button"
-              variant="ghost"
-              size="xs"
-              onClick={handleFitWidth}
-              className="px-2 text-[10px]"
+              onClick={handleResetDocument}
+              className="flex shrink-0 items-center gap-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Fit
-            </Button>
-          </div>
-        )}
+              <SignatureIcon
+                className="size-5 text-foreground"
+                aria-hidden="true"
+              />
+              <span className="font-heading text-lg font-semibold tracking-tight">
+                PaperTrail
+              </span>
+            </button>
 
-        {/* Right Primary Actions */}
-        <div className="flex shrink-0 items-center gap-2">
-          {doc ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <FileUpIcon data-icon="inline-start" />
-                <span className="hidden sm:inline">Replace PDF</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={isExporting || fields.length === 0}
-                onClick={() => void handleExport()}
-              >
-                {isExporting ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <DownloadIcon data-icon="inline-start" />
-                )}
-                Flatten & Download
-                {fields.length > 0 && (
-                  <span className="ml-0.5 font-mono text-[10px] opacity-80 tabular-nums">
-                    ({fields.length})
+            {doc && (
+              <>
+                <Separator
+                  orientation="vertical"
+                  className="hidden h-5 md:block"
+                />
+                <div className="hidden min-w-0 flex-col md:flex">
+                  <span className="truncate text-xs font-medium text-foreground">
+                    {doc.fileName}
                   </span>
-                )}
-              </Button>
-            </>
-          ) : (
-            <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                    {doc.pageCount}p · {formatBytes(doc.fileSize)} ·{" "}
+                    {shortHash(doc.sha256, 8, 6)}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Center Zoom & Page Controls */}
+          {doc && (
+            <div className="hidden items-center gap-1 border border-border bg-background p-0.5 sm:flex">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => handleStepZoom(-1)}
+                      disabled={zoom <= 0.5}
+                      aria-label="Zoom out"
+                    />
+                  }
+                >
+                  <MinusIcon />
+                </TooltipTrigger>
+                <TooltipContent>Zoom out</TooltipContent>
+              </Tooltip>
+              <span className="w-12 text-center font-mono text-[11px] font-medium tabular-nums">
+                {Math.round(zoom * 100)}%
+              </span>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => handleStepZoom(1)}
+                      disabled={zoom >= 2}
+                      aria-label="Zoom in"
+                    />
+                  }
+                >
+                  <PlusIcon />
+                </TooltipTrigger>
+                <TooltipContent>Zoom in</TooltipContent>
+              </Tooltip>
+              <Separator orientation="vertical" className="mx-0.5 h-4" />
               <Button
-                size="sm"
+                type="button"
                 variant="ghost"
-                render={<Link href="/dashboard" />}
-                nativeButton={false}
+                size="xs"
+                onClick={handleFitWidth}
+                className="px-2 text-[10px]"
               >
-                Dashboard
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                render={<Link href="/verify" />}
-                nativeButton={false}
-              >
-                Verify
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                render={<Link href="/docs" />}
-                nativeButton={false}
-              >
-                Docs
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                render={<Link href="/envelopes" />}
-                nativeButton={false}
-              >
-                Envelopes
+                Fit
               </Button>
             </div>
           )}
-        </div>
-      </header>
+
+          {/* Right Primary Actions */}
+          <div className="flex shrink-0 items-center gap-2">
+            {doc ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <FileUpIcon data-icon="inline-start" />
+                  <span className="hidden sm:inline">Replace PDF</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isExporting || fields.length === 0}
+                  onClick={() => void handleExport()}
+                >
+                  {isExporting ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <DownloadIcon data-icon="inline-start" />
+                  )}
+                  Flatten & Download
+                  {fields.length > 0 && (
+                    <span className="ml-0.5 font-mono text-[10px] opacity-80 tabular-nums">
+                      ({fields.length})
+                    </span>
+                  )}
+                </Button>
+              </>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  render={<Link href="/dashboard" />}
+                  nativeButton={false}
+                >
+                  Dashboard
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  render={<Link href="/verify" />}
+                  nativeButton={false}
+                >
+                  Verify
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  render={<Link href="/docs" />}
+                  nativeButton={false}
+                >
+                  Docs
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<Link href="/envelopes" />}
+                  nativeButton={false}
+                >
+                  Envelopes
+                </Button>
+              </div>
+            )}
+          </div>
+        </header>
+      )}
 
       {/* Main Content */}
       {!doc || !pdfProxy ? (
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background">
+        <main
+          id="main-content"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background"
+        >
           <UploadDropzone
             isLoading={isOpeningPdf}
             onFileSelected={(file) => void handleFileSelected(file)}

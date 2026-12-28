@@ -57,7 +57,10 @@ export default function SignInPage() {
             className="inline-flex items-center gap-2 text-foreground"
           >
             <SignatureIcon className="size-5" aria-hidden="true" />
-            <span className="font-heading text-2xl font-semibold tracking-tight">
+            <span
+              translate="no"
+              className="font-heading text-2xl font-semibold tracking-tight"
+            >
               PaperTrail
             </span>
           </Link>
@@ -92,10 +95,11 @@ export default function SignInPage() {
                     id="signin-email"
                     type="email"
                     autoComplete="email"
+                    spellCheck={false}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com"
+                    placeholder="you@company.com…"
                   />
                 </Field>
                 <Field>

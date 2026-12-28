@@ -10,12 +10,12 @@ import {
   LogOutIcon,
   PlusIcon,
   RadioIcon,
-  SignatureIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
+import { AppHeader } from "@/components/app-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -310,23 +310,13 @@ export function EnvelopesDashboard({
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      {/* Header */}
-      <header className="flex min-h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[env(safe-area-inset-top,0px)] sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-foreground"
-          >
-            <SignatureIcon className="size-5" aria-hidden="true" />
-            <span className="font-heading text-lg font-semibold tracking-tight">
-              PaperTrail
-            </span>
-          </Link>
-          <Badge variant="outline">Envelopes</Badge>
+      <AppHeader
+        contained
+        badge={
           <Badge
             variant={status === "live" ? "secondary" : "outline"}
             aria-live="polite"
-            className="hidden min-w-18 justify-center gap-1 sm:inline-flex"
+            className="min-w-18 justify-center gap-1"
           >
             <RadioIcon className="size-3" aria-hidden="true" />
             <span
@@ -341,65 +331,29 @@ export function EnvelopesDashboard({
                   : "Syncing"}
             </span>
           </Badge>
-        </div>
+        }
+        actions={
+          <>
+            <span className="hidden text-xs text-muted-foreground lg:inline">
+              {userName || userEmail}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void handleSignOut()}
+            >
+              <LogOutIcon data-icon="inline-start" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-3">
-          <span className="hidden text-xs text-muted-foreground md:inline">
-            {userName || userEmail}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/dashboard" />}
-            nativeButton={false}
-          >
-            Dashboard
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/audit" />}
-            nativeButton={false}
-          >
-            Audit Log
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            render={<Link href="/verify" />}
-            nativeButton={false}
-          >
-            Verify
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            render={<Link href="/docs" />}
-            nativeButton={false}
-          >
-            Docs
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            render={<Link href="/" />}
-            nativeButton={false}
-          >
-            Quick Sign
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => void handleSignOut()}
-          >
-            <LogOutIcon data-icon="inline-start" />
-            Sign Out
-          </Button>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-6 py-10">
+      <main
+        id="main-content"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10"
+      >
         {/* Heading + CTA */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1.5">
@@ -630,7 +584,9 @@ export function EnvelopesDashboard({
                     <Input
                       aria-label={`Signer ${index + 1} email`}
                       type="email"
-                      placeholder="email@domain.com"
+                      autoComplete="email"
+                      spellCheck={false}
+                      placeholder="email@domain.com…"
                       value={signer.email}
                       onChange={(e) =>
                         setSigners((prev) =>

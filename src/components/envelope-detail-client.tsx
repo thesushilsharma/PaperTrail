@@ -719,10 +719,12 @@ export function EnvelopeDetailClient({
                 <Input
                   id="add-email"
                   type="email"
+                  autoComplete="email"
+                  spellCheck={false}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="jordan@acme.com"
+                  placeholder="jordan@acme.com…"
                 />
               </Field>
               <Field>
