@@ -1,35 +1,60 @@
 # PaperTrail
 
-Draft, collaborate, convert to PDF, and sign documents with signatures, initials, stamps, and verifiable audit trails.
+Draft `.docx` files, sign PDFs, seal documents with Ed25519, and verify integrity with tamper-evident audit trails.
 
-## Core Modules
+## Routes
 
-1. **PDF Sign, Stamp & Initial** *(Phase 1 — MVP)*
-   - Upload any PDF and render pages client-side with `pdfjs-dist`
-   - Place draggable **Signature** (draw / type / upload), **Initials**, **Stamp**, and **Date / Text** fields
-   - Flatten fields directly into the PDF with `pdf-lib`
-   - Compute a SHA-256 hash of both the original and signed PDF
+- **`/`** — Client-only Quick Sign (zero upload, local SHA-256 + receipt + local Certificate PDF)
+- **`/dashboard`** — Workspace overview (counts + recent activity)
+- **`/docs`** — `.docx` editor (`open-docx-editor` + `docx`), versions, collaborator RBAC, PDF conversion
+- **`/envelopes`** — Multi-party signing links, 5-role RBAC, Ed25519 sealing, Certificate PDF (QR)
+- **`/sign/[token]`** — External signer flow (hashed token, 30-day expiry)
+- **`/audit`** — Filterable hash-chained audit log (PDF + Docs + Security) with CSV/JSON export
+- **`/verify`** — Public zero-upload SHA-256, Ed25519 seal, and audit chain verifier
 
-2. **Multi-Party Signing & Audit Trail** *(Phase 2)*
-   - Auth, Postgres (`Drizzle` + `Neon`), and S3-compatible object storage
-   - Shareable token-based signing links with status flow (`Draft → Sent → Viewed → Signed`)
-   - Immutable audit log: signer identity, email, timestamp, IP, action, and PDF hash
-   - Role permissions: `Owner`, `Editor`, `Reviewer`, `Signer`, `Viewer`
+## PDF Standards Pipeline *(Planned)*
 
-3. **Collaborative Docs & PDF Conversion** *(Phase 3)*
-   - Rich document editor (`Tiptap` / `ProseMirror`) with headers/footers, margin ruler, page size presets, comments, track changes, and version snapshots
-   - Real-time sync & presence (`Yjs`)
-   - Server-side `HTML` / `DOCX` → immutable PDF conversion (`Playwright` Chromium / `LibreOffice` headless), flowing directly into signing
+Target for long-term archival PDFs: **`PDF/A-3b` + `PAdES B-LT`**.
 
-## Tech Stack
+```text
+.docx ─► PDF/A-2b/3b ─► Stamp + attach .docx & audit.json (PDF/A-3b) ─► veraPDF ─► PAdES B-B → B-T → B-LT → B-LTA
+```
 
-- **App:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui (Base UI)
-- **PDF:** `pdfjs-dist` (viewing), `pdf-lib` (stamping/flattening)
-- **Docs:** `Tiptap`, `Yjs` (Phase 3)
-- **Backend:** Postgres + Drizzle ORM, Auth, Object Storage (Phase 2)
-- **Tooling:** Biome, pnpm
+- **PDF/A-3b:** Embed TTF fonts (no `StandardFonts`), add XMP `pdfaid` + sRGB ICC `OutputIntent`, attach source `.docx` + `audit.json` before sealing, no password lock.
+- **PAdES:** Add embedded X.509 `/ByteRange` signature (`@signpdf/signpdf`, `B-B`), RFC 3161 TSA timestamp (`B-T`), `/DSS` revocation data (`B-LT`), and re-timestamping (`B-LTA`).
+- **PDF/UA:** Deferred until required by a client or regulator.
+- **Rule:** Validate every archival PDF with `veraPDF`. Keep the canonical Signed PDF separate from the standalone Certificate PDF so `signed_sha256` never changes.
 
-## Non-Goals (for v1)
+## Blockchain Timestamping Pipeline *(Optional / Planned)*
 
-- Full OOXML/DOCX round-trip fidelity (convert to immutable PDF before signing)
-- PAdES/PKCS#7 CA-issued cryptographic certificates (add later as an optional server signing step if required for regulated jurisdictions)
+Provides independent proof-of-existence (*"don't just trust our server"*) alongside Ed25519 and RFC 3161.
+
+```text
+SealManifest / Daily Audit Tip Hash ─► SHA-256 Merkle Root ─► OpenTimestamps (.ots) / L2 Tx ─► Anchor Proof in /verify & Certificate
+```
+
+- **Hash-only:** Never put PDFs, `.docx` files, names, emails, or IPs on-chain.
+- **No signer friction:** Batched in the background — no wallets or gas fees for users.
+- **Default:** `OpenTimestamps (.ots)` (free, open proof). Use an L2 anchor (e.g. Base) only if enterprise clients ask for a transaction link.
+- **Key history:** Optionally mirror rotated `/.well-known/papertrail-keys.json` key IDs/fingerprints.
+
+## Stack
+
+- **App:** Next.js 16, React 19.3 (View Transitions), TypeScript, Tailwind v4, shadcn/ui (Base UI)
+- **Docs & PDF:** `pdfjs-dist`, `pdf-lib`, `open-docx-editor`, `docx`, `takumi-pdf`, `@formepdf/react`
+- **Backend:** Neon Postgres (`drizzle-orm`), Neon Auth, Neon Object Storage (`files-sdk`), Neon Realtime
+- **Crypto:** `node:crypto` (SHA-256 + Ed25519), Web Crypto API
+
+## Scripts
+
+```bash
+pnpm dev          # start dev server
+pnpm build        # production build
+pnpm db:push      # push Drizzle schema to Postgres
+pnpm db:generate  # generate migrations
+pnpm db:migrate   # run migrations
+pnpm db:studio    # open Drizzle Studio
+```
+
+On a fresh database, apply the immutability triggers after `pnpm db:push`:
+`drizzle/0001_audit_immutability.sql` and `drizzle/0002_workspace_audit_immutability.sql`.
