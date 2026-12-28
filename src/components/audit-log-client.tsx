@@ -233,6 +233,7 @@ export function AuditLogClient({
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <AppHeader
         contained
+        authenticated
         badge={
           <Badge
             variant={chain.valid ? "secondary" : "destructive"}

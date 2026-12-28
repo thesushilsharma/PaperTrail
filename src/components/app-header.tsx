@@ -3,9 +3,13 @@
 import { SignatureIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { authClient } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const PUBLIC_NAV_ITEMS = [{ href: "/verify", label: "Verify" }] as const;
+
+const WORKSPACE_NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/docs", label: "Docs" },
   { href: "/envelopes", label: "Envelopes" },
@@ -14,20 +18,26 @@ const NAV_ITEMS = [
 ] as const;
 
 interface AppHeaderProps {
-  /** Optional right-side actions (e.g., Sign Out, Live badge, Add Signer) */
+  /** Optional right-side actions (e.g., Sign Out, user name) */
   actions?: React.ReactNode;
   /** Optional compact status badge next to brand mark */
   badge?: React.ReactNode;
   /** Constrain inner row width to match page content when true */
   contained?: boolean;
+  /** Set true on auth-protected pages to avoid any nav flicker on SSR */
+  authenticated?: boolean;
 }
 
 export function AppHeader({
   actions,
   badge,
   contained = false,
+  authenticated = false,
 }: AppHeaderProps) {
   const pathname = usePathname();
+  const { data: session } = authClient.useSession();
+  const isSignedIn = authenticated || Boolean(session?.user);
+  const navItems = isSignedIn ? WORKSPACE_NAV_ITEMS : PUBLIC_NAV_ITEMS;
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-card/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm">
@@ -51,13 +61,15 @@ export function AppHeader({
             </span>
           </Link>
 
-          {badge && <div className="hidden shrink-0 sm:flex">{badge}</div>}
+          {badge && isSignedIn && (
+            <div className="hidden shrink-0 sm:flex">{badge}</div>
+          )}
 
           <nav
             aria-label="Primary navigation"
             className="hidden items-center gap-1 md:flex"
           >
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -85,32 +97,58 @@ export function AppHeader({
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {actions ? (
+            actions
+          ) : isSignedIn ? null : (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                render={<Link href="/auth/sign-in" />}
+                nativeButton={false}
+              >
+                Sign In
+              </Button>
+              <Button
+                size="sm"
+                render={<Link href="/auth/sign-up" />}
+                nativeButton={false}
+              >
+                Get Started
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Compact mobile nav strip (zero wrapping, edge-faded horizontal scroll) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="scroll-fade-x flex items-center gap-1 overflow-x-auto border-t border-border/60 px-3 py-1 md:hidden"
-      >
-        {NAV_ITEMS.map((item) => {
-          const isActive =
-            pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "shrink-0 px-2.5 py-1.5 text-xs font-medium transition-colors",
-                isActive ? "bg-muted text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Compact mobile nav strip (only shown when signed in with multiple workspace destinations) */}
+      {isSignedIn && (
+        <nav
+          aria-label="Mobile navigation"
+          className="scroll-fade-x flex items-center gap-1 overflow-x-auto border-t border-border/60 px-3 py-1 md:hidden"
+        >
+          {navItems.map((item) => {
+            const isActive =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "shrink-0 px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  isActive
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </header>
   );
 }

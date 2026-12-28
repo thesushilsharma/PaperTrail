@@ -112,6 +112,7 @@ async function WorkspaceOverviewLoader() {
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <AppHeader
         contained
+        authenticated
         actions={
           <span className="hidden text-xs text-muted-foreground sm:inline">
             {session.user.name || session.user.email}

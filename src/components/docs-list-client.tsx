@@ -148,7 +148,7 @@ export function DocsListClient({
         }}
       />
 
-      <AppHeader contained />
+      <AppHeader contained authenticated />
 
       <main
         id="main-content"

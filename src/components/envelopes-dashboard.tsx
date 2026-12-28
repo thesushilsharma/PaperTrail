@@ -312,6 +312,7 @@ export function EnvelopesDashboard({
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <AppHeader
         contained
+        authenticated
         badge={
           <Badge
             variant={status === "live" ? "secondary" : "outline"}
