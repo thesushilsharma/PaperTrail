@@ -5,6 +5,7 @@ import { z } from "zod";
 import { EnvelopeDetailClient } from "@/components/envelope-detail-client";
 import { RealtimeRoot } from "@/components/realtime-root";
 import { Spinner } from "@/components/ui/spinner";
+import { DirectionalPage } from "@/components/view-transitions";
 import { db } from "@/db";
 import { envelopes } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
@@ -67,21 +68,23 @@ async function EnvelopeDetailLoader({
   });
 
   return (
-    <RealtimeRoot>
-      <EnvelopeDetailClient
-        key={`${signersSealed.queryFingerprint}-${auditSealed.queryFingerprint}`}
-        userId={session.user.id}
-        envelope={envelope}
-        originalUrl={originalUrl}
-        signedUrl={signedUrl}
-        initialSigners={initialSigners}
-        signersSealed={signersSealed}
-        initialAudit={initialAudit}
-        auditSealed={auditSealed}
-        initialChainVerification={chainVerification}
-        initialSealVerification={sealVerification}
-      />
-    </RealtimeRoot>
+    <DirectionalPage>
+      <RealtimeRoot>
+        <EnvelopeDetailClient
+          key={`${signersSealed.queryFingerprint}-${auditSealed.queryFingerprint}`}
+          userId={session.user.id}
+          envelope={envelope}
+          originalUrl={originalUrl}
+          signedUrl={signedUrl}
+          initialSigners={initialSigners}
+          signersSealed={signersSealed}
+          initialAudit={initialAudit}
+          auditSealed={auditSealed}
+          initialChainVerification={chainVerification}
+          initialSealVerification={sealVerification}
+        />
+      </RealtimeRoot>
+    </DirectionalPage>
   );
 }
 

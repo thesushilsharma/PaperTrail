@@ -18,7 +18,7 @@ import {
   SignatureIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useState, ViewTransition } from "react";
 import { StatusBadge } from "@/components/envelopes-dashboard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -240,7 +240,7 @@ export function EnvelopeDetailClient({
           <Button
             variant="ghost"
             size="sm"
-            render={<Link href="/envelopes" />}
+            render={<Link href="/envelopes" transitionTypes={["nav-back"]} />}
             nativeButton={false}
           >
             <ArrowLeftIcon data-icon="inline-start" />
@@ -283,9 +283,15 @@ export function EnvelopeDetailClient({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-heading text-3xl font-semibold tracking-tight">
-                {envelope.title}
-              </h1>
+              <ViewTransition
+                name={`envelope-title-${envelope.id}`}
+                share="text-morph"
+                default="none"
+              >
+                <h1 className="font-heading text-3xl font-semibold tracking-tight">
+                  {envelope.title}
+                </h1>
+              </ViewTransition>
               <StatusBadge status={envelope.status} />
             </div>
             <p className="font-mono text-xs text-muted-foreground tabular-nums">

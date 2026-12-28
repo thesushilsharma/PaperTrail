@@ -14,7 +14,7 @@ import {
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useState, ViewTransition } from "react";
 import { AppHeader } from "@/components/app-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -137,8 +137,6 @@ export function EnvelopesDashboard({
     refreshQuery,
   });
 
-  const rows = data ?? initialData;
-
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
@@ -154,6 +152,9 @@ export function EnvelopesDashboard({
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<EnvelopeRow | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
+
+  const rows = (data ?? initialData).filter((r) => !deletedIds.has(r.id));
 
   const handleSignOut = async () => {
     await authClient.signOut();
@@ -273,17 +274,28 @@ export function EnvelopesDashboard({
 
   const handleDeleteEnvelope = async (envelope: EnvelopeRow) => {
     setIsDeleting(true);
+    setDeletedIds((prev) => new Set(prev).add(envelope.id));
+    setPendingDelete(null);
     try {
       const res = await fetch(`/api/envelopes/${envelope.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
+        setDeletedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(envelope.id);
+          return next;
+        });
         toast.add({ type: "error", title: "Could not delete envelope" });
         return;
       }
-      setPendingDelete(null);
       toast.add({ type: "info", title: `Deleted "${envelope.title}"` });
     } catch {
+      setDeletedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(envelope.id);
+        return next;
+      });
       toast.add({ type: "error", title: "Network error" });
     } finally {
       setIsDeleting(false);
@@ -413,9 +425,16 @@ export function EnvelopesDashboard({
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/envelopes/${envelope.id}`}
+                      transitionTypes={["nav-forward"]}
                       className="font-heading truncate text-lg font-medium text-foreground hover:underline"
                     >
-                      {envelope.title}
+                      <ViewTransition
+                        name={`envelope-title-${envelope.id}`}
+                        share="text-morph"
+                        default="none"
+                      >
+                        <span>{envelope.title}</span>
+                      </ViewTransition>
                     </Link>
                     <StatusBadge status={envelope.status} />
                   </div>
@@ -441,7 +460,12 @@ export function EnvelopesDashboard({
                   <Button
                     variant="outline"
                     size="sm"
-                    render={<Link href={`/envelopes/${envelope.id}`} />}
+                    render={
+                      <Link
+                        href={`/envelopes/${envelope.id}`}
+                        transitionTypes={["nav-forward"]}
+                      />
+                    }
                     nativeButton={false}
                   >
                     Manage

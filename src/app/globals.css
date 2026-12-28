@@ -79,6 +79,9 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --vt-duration-exit: 150ms;
+  --vt-duration-enter: 210ms;
+  --vt-duration-move: 260ms;
   --sidebar: oklch(0.986 0.002 67.8);
   --sidebar-foreground: oklch(0.147 0.004 49.3);
   --sidebar-primary: oklch(0.214 0.009 43.1);
@@ -194,6 +197,105 @@
     --tw-exit-translate-x: 0;
     --tw-exit-translate-y: 0;
   }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s;
+    animation-delay: 0s;
+  }
+}
+
+/* --- React View Transitions (Live Root + Sliding Nav + Directional Pages) --- */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(.tab-underline) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(.tab-underline),
+::view-transition-new(.tab-underline) {
+  animation: none;
+  height: 100%;
+}
+
+::view-transition-group(.text-morph) {
+  animation-duration: var(--vt-duration-move);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(.text-morph) {
+  display: none;
+}
+
+::view-transition-new(.text-morph) {
+  animation: none;
+  object-fit: none;
+  object-position: left top;
+}
+
+@keyframes pt-vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pt-vt-slide {
+  from {
+    translate: var(--pt-slide-offset, 28px);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+::view-transition-new(.vt-fade-in) {
+  animation: var(--vt-duration-enter) var(--ease-out) both pt-vt-fade;
+}
+
+::view-transition-old(.vt-fade-out) {
+  animation: var(--vt-duration-exit) var(--ease-out) both pt-vt-fade reverse;
+}
+
+::view-transition-old(.nav-forward) {
+  --pt-slide-offset: -24px;
+  animation:
+    var(--vt-duration-exit) var(--ease-out) both pt-vt-fade reverse,
+    var(--vt-duration-move) var(--ease-in-out) both pt-vt-slide reverse;
+}
+
+::view-transition-new(.nav-forward) {
+  --pt-slide-offset: 28px;
+  animation:
+    var(--vt-duration-enter) var(--ease-out) 60ms both pt-vt-fade,
+    var(--vt-duration-move) var(--ease-out) both pt-vt-slide;
+}
+
+::view-transition-old(.nav-back) {
+  --pt-slide-offset: 24px;
+  animation:
+    var(--vt-duration-exit) var(--ease-out) both pt-vt-fade reverse,
+    var(--vt-duration-move) var(--ease-in-out) both pt-vt-slide reverse;
+}
+
+::view-transition-new(.nav-back) {
+  --pt-slide-offset: -28px;
+  animation:
+    var(--vt-duration-enter) var(--ease-out) 60ms both pt-vt-fade,
+    var(--vt-duration-move) var(--ease-out) both pt-vt-slide;
 }
 
 .doc-prose {

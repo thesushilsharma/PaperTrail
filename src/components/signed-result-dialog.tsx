@@ -23,7 +23,6 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { formatBytes } from "@/lib/crypto";
-import { generateLocalCertificatePdf } from "@/lib/local-certificate";
 import { triggerBlobDownload } from "@/lib/pdf-export";
 import type { SignedExportResult } from "@/lib/types";
 
@@ -86,6 +85,9 @@ export function SignedResultDialog({
   const handleDownloadCertificate = async () => {
     setIsGeneratingCert(true);
     try {
+      const { generateLocalCertificatePdf } = await import(
+        "@/lib/local-certificate"
+      );
       const certBytes = await generateLocalCertificatePdf(result);
       const certName = `${result.fileName.replace(/\.pdf$/i, "")}-certificate.pdf`;
       triggerBlobDownload(certBytes, certName, "application/pdf");

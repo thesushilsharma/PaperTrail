@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuditLogClient } from "@/components/audit-log-client";
 import { Spinner } from "@/components/ui/spinner";
+import { SuspenseReveal } from "@/components/view-transitions";
 import { db } from "@/db";
 import { workspaceAuditEvents } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
@@ -33,7 +34,9 @@ async function AuditLogLoader() {
   const chainVerification = verifyWorkspaceAuditChain(events);
 
   return (
-    <AuditLogClient initialEvents={events} initialChain={chainVerification} />
+    <SuspenseReveal>
+      <AuditLogClient initialEvents={events} initialChain={chainVerification} />
+    </SuspenseReveal>
   );
 }
 

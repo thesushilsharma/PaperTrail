@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DocsListClient } from "@/components/docs-list-client";
 import { Spinner } from "@/components/ui/spinner";
+import { SuspenseReveal } from "@/components/view-transitions";
 import { db } from "@/db";
 import { type DocRole, docCollaborators, docs } from "@/db/schema";
 import { auth } from "@/lib/auth/server";
@@ -44,15 +45,17 @@ async function DocsLoader() {
     .limit(100);
 
   return (
-    <DocsListClient
-      initialDocs={rows.map((row) => ({
-        ...row,
-        access_role:
-          row.owner_id === session.user.id
-            ? ("owner" as DocRole)
-            : (roleMap.get(row.id) ?? ("viewer" as DocRole)),
-      }))}
-    />
+    <SuspenseReveal>
+      <DocsListClient
+        initialDocs={rows.map((row) => ({
+          ...row,
+          access_role:
+            row.owner_id === session.user.id
+              ? ("owner" as DocRole)
+              : (roleMap.get(row.id) ?? ("viewer" as DocRole)),
+        }))}
+      />
+    </SuspenseReveal>
   );
 }
 

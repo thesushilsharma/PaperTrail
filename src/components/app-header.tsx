@@ -3,6 +3,7 @@
 import { SignatureIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useOptimistic, useTransition, ViewTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,18 @@ interface AppHeaderProps {
   authenticated?: boolean;
 }
 
+function getActiveHref(
+  pathname: string,
+  items: ReadonlyArray<{ href: string }>,
+): string | null {
+  for (const item of items) {
+    if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
+      return item.href;
+    }
+  }
+  return null;
+}
+
 export function AppHeader({
   actions,
   badge,
@@ -38,6 +51,11 @@ export function AppHeader({
   const { data: session } = authClient.useSession();
   const isSignedIn = authenticated || Boolean(session?.user);
   const navItems = isSignedIn ? WORKSPACE_NAV_ITEMS : PUBLIC_NAV_ITEMS;
+
+  const committedActive = getActiveHref(pathname, navItems);
+  const [optimisticActive, setOptimisticActive] =
+    useOptimistic(committedActive);
+  const [, startTransition] = useTransition();
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-card/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-sm">
@@ -70,26 +88,35 @@ export function AppHeader({
             className="hidden items-center gap-1 md:flex"
           >
             {navItems.map((item) => {
-              const isActive =
-                pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const isHighlighted = optimisticActive === item.href;
+              const isCommitted = committedActive === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  aria-current={isActive ? "page" : undefined}
+                  aria-current={isHighlighted ? "page" : undefined}
+                  onNavigate={() => {
+                    startTransition(() => setOptimisticActive(item.href));
+                  }}
                   className={cn(
                     "relative inline-flex h-14 items-center px-2.5 text-xs font-medium transition-colors duration-150 ease-[var(--ease-out)] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                    isActive
+                    isHighlighted
                       ? "text-foreground"
                       : "text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground",
                   )}
                 >
-                  {item.label}
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-2.5 bottom-0 h-[1.5px] bg-foreground"
-                    />
+                  <span>{item.label}</span>
+                  {isCommitted && (
+                    <ViewTransition
+                      name="app-nav-indicator"
+                      share="tab-underline"
+                      default="none"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-2.5 bottom-0 h-[1.5px] bg-foreground"
+                      />
+                    </ViewTransition>
                   )}
                 </Link>
               );
@@ -129,16 +156,18 @@ export function AppHeader({
           className="scroll-fade-x flex items-center gap-1 overflow-x-auto border-t border-border/60 px-3 py-1 md:hidden"
         >
           {navItems.map((item) => {
-            const isActive =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const isHighlighted = optimisticActive === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
+                aria-current={isHighlighted ? "page" : undefined}
+                onNavigate={() => {
+                  startTransition(() => setOptimisticActive(item.href));
+                }}
                 className={cn(
                   "shrink-0 px-2.5 py-1.5 text-xs font-medium transition-colors",
-                  isActive
+                  isHighlighted
                     ? "bg-muted text-foreground"
                     : "text-muted-foreground",
                 )}

@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,6 +101,7 @@ export function AuditLogClient({
     searchParams.get("action") || "all",
   );
   const [search, setSearch] = useState(searchParams.get("q") || "");
+  const deferredSearch = useDeferredValue(search);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -120,7 +127,7 @@ export function AuditLogClient({
   }, [events, category]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return events.filter((ev) => {
       if (category !== "all" && ev.category !== category) return false;
       if (actionFilter !== "all" && ev.action !== actionFilter) return false;
@@ -135,7 +142,7 @@ export function AuditLogClient({
         (ev.sha256_before ?? "").toLowerCase().includes(q)
       );
     });
-  }, [events, category, actionFilter, search]);
+  }, [events, category, actionFilter, deferredSearch]);
 
   const counts = useMemo(
     () => ({
@@ -391,7 +398,10 @@ export function AuditLogClient({
                     : null;
 
               return (
-                <div key={ev.id} className="flex flex-col">
+                <div
+                  key={ev.id}
+                  className="flex flex-col [contain-intrinsic-size:auto_72px] [content-visibility:auto]"
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3 p-4">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex flex-wrap items-center gap-2">
